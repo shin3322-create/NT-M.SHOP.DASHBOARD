@@ -1,18 +1,55 @@
 {
   "manifest_version": 3,
   "name": "NT DMS 확장팩",
-  "version": "2.0.1",
-  "description": "DMS 'RO 리포트'·'예약 현황 리포트' 화면에서 직원이 조회한 내용을 AS 대시보드에 반영합니다. (DMS에 직접 요청하지 않음)",
-  "permissions": ["storage"],
+  "version": "2.1.0",
+  "description": "DMS 화면의 [리셉션]/[어드바이저] 버튼으로 오늘 리포트를 조회하고, 조회된 화면 내용을 AS 대시보드에 반영합니다. (DMS에 직접 요청하지 않음)",
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://www.bmwdms.co.kr/*",
     "https://nt-server.tail55a6d4.ts.net/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
-    { "matches": ["https://www.bmwdms.co.kr/rpt/*"], "js": ["page.js"], "world": "MAIN", "run_at": "document_idle", "all_frames": true },
-    { "matches": ["https://www.bmwdms.co.kr/rpt/*"], "js": ["bridge.js"], "run_at": "document_idle", "all_frames": true }
+    {
+      "matches": [
+        "https://www.bmwdms.co.kr/*"
+      ],
+      "js": [
+        "topui.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://www.bmwdms.co.kr/rpt/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.bmwdms.co.kr/rpt/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
   ],
-  "action": { "default_popup": "popup.html", "default_title": "NT DMS 확장팩" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "NT DMS 확장팩"
+  },
   "options_page": "popup.html"
 }

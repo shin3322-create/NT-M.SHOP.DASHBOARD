@@ -14,13 +14,13 @@ echo ============================================================
 pause
 echo.
 echo [1/4] 확장팩 버전 확인
-findstr /c:"\"version\": \"2.0.0\"" "C:\NT-DMS-Ext\manifest.json" >nul
+findstr /c:"\"version\": \"2." "C:\NT-DMS-Ext\manifest.json" >nul
 if errorlevel 1 (
   echo   [오류] C:\NT-DMS-Ext 가 2.0 이 아닙니다. 클로드에게 알려 주세요.
   pause & exit /b
 )
 findstr /c:"setInterval(() => run" "C:\NT-DMS-Ext\page.js" >nul && (echo   [오류] 예전 자동 조회 코드가 남아 있습니다. & pause & exit /b)
-echo   OK - 2.0.0 (DMS 자동 조회 없음)
+echo   OK - 2.x (DMS 자동 조회 없음)
 echo.
 echo [2/4] 서버 설정 (화면 읽기용 RO 누적 저장)
 wsl -d Ubuntu -u root --cd "%~dp0." -- bash ./scripts/screen_read_setup.sh
@@ -38,7 +38,7 @@ start "" msedge "https://www.bmwdms.co.kr/"
 echo.
 echo ============================================================
 echo  마지막 확인 (엣지 확장 화면)
-echo   - NT DMS 확장팩 버전이 2.0.0 인지
+echo   - NT DMS 확장팩 버전이 2.x 인지
 echo   - Hotspot Shield 가 꺼져 있거나 '조직에서 차단'으로 나오는지
 echo  그 다음 DMS 에 로그인하고 RO 리포트에서 [조회] -^>
 echo  오른쪽 아래 "대시보드 반영: RO ○○건" 이 뜨면 완료입니다.

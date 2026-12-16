@@ -14,4 +14,6 @@ Remove-Item $zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $work -DestinationPath $zip
 # 서버 PC 자신도 바로 설치/업데이트
 Start-Process explorer.exe "/select,`"$zip`""
-[System.Windows.MessageBox]::Show("직원 배포용 파일을 만들었습니다.`n`n$zip`n`n· 이 zip에는 확장팩 키가 들어 있으니 단체방에 올리지 말고 각 PC에 직접 전달하세요.`n· 이 서버 PC에도 설치하려면 zip을 풀고 CLICK_INSTALL.bat 을 실행하세요.", 'NT DMS 배포 파일') | Out-Null
+[System.Windows.MessageBox]::Show("직원 배포용 파일을 만들었습니다.`n`n$zip`n`n· 이 zip에는 확장팩 키가 들어 있으니 단체방에 올리지 말고 각 PC에 직접 전달하세요.`n· [확인]을 누르면 이 서버 PC에도 바로 설치/업데이트하고 설치 확인까지 합니다.", 'NT DMS 배포 파일') | Out-Null
+
+Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',(Join-Path $work 'install.ps1')

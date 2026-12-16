@@ -1,51 +1,92 @@
-/* NT DMS 확장팩 2.0 - 화면 읽기 전용
-   - DMS에 직접 요청을 보내지 않습니다 (자동 조회·로그인 유지 없음).
-   - 직원이 'RO 리포트' 또는 '예약 현황 리포트' 화면에서 [조회]를 누르거나 페이지를 넘기면,
-     화면 표에 이미 나온 내용만 읽어서 대시보드로 보냅니다. */
+/* NT DMS 확장팩 2.1 - 리포트 화면(iframe) 안에서 실행
+   - 직원이 [조회]하거나 페이지를 넘기면 화면 표 내용을 대시보드로 보냄 (DMS에 직접 요청하지 않음)
+   - 화면의 [리셉션]/[어드바이저] 버튼을 누르면: 오늘 날짜로 맞추고 DMS의 [조회] 버튼을 대신 눌러 줌 */
 (function(){
   "use strict";
   if (window.__ntDmsReader) return; window.__ntDmsReader = true;
   const path = location.pathname;
   const KIND = path.indexOf("selectRawRptByRoRptMain") >= 0 ? "ro"
              : path.indexOf("selectRawRptByResvStatMain") >= 0 ? "resv" : null;
-  if (!KIND) return;                                   // 두 리포트 화면이 아니면 아무것도 안 함
+  if (!KIND) return;
   const DROP = ["custPhone","resvPhone","resvNm","custOpi","roNote","ordDlrOpinionMtr","inDlrOpinionMtr","dlrOpi","regUsrIp","custNo"];
+  const $ = () => window.jQuery;
+  let auto = null;   // 버튼으로 시작한 조회: { steps:[basis…], idx, total }
 
   function toast(msg, warn){
     let el = document.getElementById("nt-dms-toast");
     if (!el){
       el = document.createElement("div"); el.id = "nt-dms-toast";
-      el.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99999;padding:8px 12px;border-radius:6px;font:12px/1.4 'Malgun Gothic',sans-serif;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:340px";
+      el.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99999;padding:8px 12px;border-radius:6px;font:12px/1.4 'Malgun Gothic',sans-serif;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:360px";
       document.body.appendChild(el);
     }
     el.style.background = warn ? "#c0392b" : "#1c3c6e";
     el.textContent = msg; el.style.display = "block";
     clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = "none"; }, warn ? 9000 : 6000);
   }
+  const report = (msg, ok) => { try { window.top.postMessage({ source: "nt-dms-ui", type: "done", kind: KIND, msg, ok }, location.origin); } catch(e){} };
   function val(id){ try { const e = document.getElementById(id); return e ? String(e.value || "") : ""; } catch(e){ return ""; } }
+  function grid(){ const j = $(); return j && (j("#grid").data("kendoExtGrid") || j("#grid").data("kendoGrid")); }
 
-  function capture(grid){
+  function capture(g){
     try {
-      const ds = grid.dataSource;
+      const ds = g.dataSource;
       const rows = ds.view().map(r => { const o = r.toJSON ? r.toJSON() : Object.assign({}, r); DROP.forEach(k => delete o[k]); return o; });
-      if (!rows.length) return;
-      const page = ds.page() || 1, pages = ds.totalPages() || 1, total = ds.total() || rows.length;
-      window.postMessage({ source: "nt-dms", type: "capture", kind: KIND, rows, page, pages, total,
-                           basis: val("sDay"), start: val("sSearchStartDt"), end: val("sSearchEndDt"), at: new Date().toISOString() }, location.origin);
+      const page = ds.page() || 1, pages = ds.totalPages() || 1;
+      if (rows.length){
+        window.postMessage({ source: "nt-dms", type: "capture", kind: KIND, rows, page, pages, total: ds.total(),
+                             basis: val("sDay"), start: val("sSearchStartDt"), end: val("sSearchEndDt"), at: new Date().toISOString() }, location.origin);
+      }
       const name = KIND === "ro" ? "RO" : "예약";
+      if (auto){
+        auto.total += rows.length;
+        if (page < pages) { setTimeout(() => ds.page(page + 1), 800); return; }   // 버튼 조회: 마지막 쪽까지 넘김
+        auto.idx++;
+        if (auto.idx < auto.steps.length) { setTimeout(() => runStep(), 800); return; }
+        const msg = `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
+        auto = null; toast(msg); report(msg, true); return;
+      }
+      if (!rows.length) return;
       if (pages > 1 && page < pages) toast(`대시보드 반영: ${name} ${rows.length}건 (${page}/${pages}쪽) — 다음 쪽도 넘겨 주세요`, true);
       else toast(`대시보드 반영: ${name} ${rows.length}건` + (pages > 1 ? ` (${page}/${pages}쪽)` : "") + " ✓");
     } catch(e){ toast("대시보드 반영 실패: " + (e.message || e), true); }
   }
-  // 표(grid)가 만들어질 때까지 기다렸다가 '표 내용이 바뀔 때(조회·페이지 이동)' 이벤트에만 연결
-  let tries = 0;
-  const timer = setInterval(() => {
-    tries++;
+
+  /* 오늘 날짜 + 조회 기준을 맞추고 DMS의 [조회] 버튼을 누름 */
+  function runStep(){
+    const j = $();
     try {
-      const $ = window.jQuery;
-      const grid = $ && ($("#grid").data("kendoExtGrid") || $("#grid").data("kendoGrid"));
-      if (grid){ clearInterval(timer); grid.bind("dataBound", () => capture(grid)); }
-    } catch(e){}
-    if (tries > 120) clearInterval(timer);   // 2분 안에 표가 없으면 포기 (화면 조작용 타이머일 뿐, DMS 요청 없음)
+      const basis = auto.steps[auto.idx];
+      const dd = j("#sDay").data("kendoExtDropDownList");
+      if (dd && basis) { dd.value(basis); dd.trigger("change"); }
+      const today = new Date(); today.setHours(0,0,0,0);
+      ["sSearchStartDt", "sSearchEndDt"].forEach(id => {
+        const dp = j("#" + id).data("kendoExtMaskedDatePicker") || j("#" + id).data("kendoDatePicker");
+        if (dp) { dp.value(today); dp.trigger("change"); }
+      });
+      j("#btnSearch").trigger("click");
+    } catch(e){ const m = "자동 조회 실패: " + (e.message || e); auto = null; toast(m, true); report(m, false); }
+  }
+  function start(steps){
+    if (auto) return;
+    if (!grid()) { report("화면이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.", false); return; }
+    auto = { steps, idx: 0, total: 0 };
+    setTimeout(() => { if (auto) { auto = null; const m = "조회 응답이 없습니다. DMS 화면에서 직접 [조회]를 눌러 주세요."; toast(m, true); report(m, false); } }, 90000);
+    toast(KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
+    runStep();
+  }
+  // 상단 버튼(topui.js)에서 오는 명령
+  window.addEventListener("message", (ev) => {
+    const d = ev.data;
+    if (!d || d.source !== "nt-dms-cmd" || d.kind !== KIND) return;
+    if (d.cmd === "ping") { try { ev.source.postMessage({ source: "nt-dms-ui", type: "ready", kind: KIND, ready: !!grid() }, location.origin); } catch(e){} }
+    if (d.cmd === "query") start(KIND === "ro" ? ["csltEndDt", "calcDt"] : ["resvDt"]);   // RO: RO발행일 → 정산완료일 / 예약: 예약일
+  });
+  // 표가 만들어지면 '내용이 바뀔 때' 이벤트에 연결 (화면 확인용 타이머, DMS 요청 없음)
+  let tries = 0;
+  const t = setInterval(() => {
+    tries++;
+    const g = grid();
+    if (g){ clearInterval(t); g.bind("dataBound", () => capture(g)); }
+    if (tries > 120) clearInterval(t);
   }, 1000);
 })();
