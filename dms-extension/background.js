@@ -6,6 +6,8 @@ const DEFAULTS = {
   anon: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTg5OTUyLCJleHAiOjE5NTE4Njk5NTJ9.sEMA7ifp9YdNC916Urtg57vdMjypGYTEFemKEipruzY",
   token: ""
 };
+// 설치 프로그램이 넣어 둔 확장팩 키(config.js)가 있으면 기본값으로 사용 → 직원이 키를 따로 입력하지 않아도 됨
+try { importScripts("config.js"); if (self.NT_DMS_CONFIG && self.NT_DMS_CONFIG.token) DEFAULTS.token = self.NT_DMS_CONFIG.token; } catch (e) {}
 const BRANCH_BY_NAME = { "AS_군산": "gunsan", "AS_목포": "mokpo", "AS_서산": "seosan" };
 const RC_SERVICE_TYPES = ["Maintenance","Recall/TC","경수리","중수리","진단","소음","사고수리","입고 Proactive-RITA"];
 const RC_STATUS = ["예약접수","차량접수","예약취소","No Show","비예약"];
@@ -86,7 +88,7 @@ function svcFromCalc(calcTpCds, invCnt, invAmt){
 }
 
 /* ---------- 서버 호출 ---------- */
-async function cfg(){ const c = await chrome.storage.local.get(["url","anon","token"]); return Object.assign({}, DEFAULTS, c); }
+async function cfg(){ const c = await chrome.storage.local.get(["url","anon","token"]); if (!c.token) delete c.token; return Object.assign({}, DEFAULTS, c); }
 async function rpc(c, fn, body){
   const r = await fetch(`${c.url.replace(/\/$/,"")}/rest/v1/rpc/${fn}`, {
     method: "POST",

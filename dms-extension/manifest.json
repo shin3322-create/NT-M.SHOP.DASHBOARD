@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NT DMS 확장팩",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "DMS 'RO 리포트'·'예약 현황 리포트' 화면에서 직원이 조회한 내용을 AS 대시보드에 반영합니다. (DMS에 직접 요청하지 않음)",
   "permissions": ["storage"],
   "host_permissions": [
