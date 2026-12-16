@@ -5,9 +5,16 @@ $src  = Join-Path $PSScriptRoot 'ext'
 $dest = 'C:\NT-DMS-Ext'
 $server = 'https://nt-server.tail55a6d4.ts.net'
 $anon = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk0MTg5OTUyLCJleHAiOjE5NTE4Njk5NTJ9.sEMA7ifp9YdNC916Urtg57vdMjypGYTEFemKEipruzY'
-$prefFiles = @("$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\Secure Preferences", "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\Preferences")
+# 엣지 모든 프로필(Default, Profile 1, 2 …)에서 확장팩 등록 여부 확인
 function Registered {
-  foreach ($p in $prefFiles) { if ((Test-Path $p) -and ((Get-Content $p -Raw -ErrorAction SilentlyContinue) -match 'NT-DMS-Ext')) { return $true } }
+  $root = "$env:LOCALAPPDATA\Microsoft\Edge\User Data"
+  if (-not (Test-Path $root)) { return $false }
+  foreach ($d in Get-ChildItem $root -Directory -ErrorAction SilentlyContinue) {
+    foreach ($n in 'Secure Preferences', 'Preferences') {
+      $p = Join-Path $d.FullName $n
+      if ((Test-Path $p) -and ((Get-Content $p -Raw -ErrorAction SilentlyContinue) -match 'NT-DMS-Ext')) { return $true }
+    }
+  }
   return $false
 }
 if (-not (Test-Path (Join-Path $src 'manifest.json'))) { Msg "설치 파일이 없습니다.`nzip을 '모두 압축 풀기'로 푼 뒤, 풀린 폴더에서 다시 실행해 주세요." 'OK' 'Warning' | Out-Null; exit }
