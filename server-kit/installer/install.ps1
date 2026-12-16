@@ -55,15 +55,28 @@ if (-not (Registered)) {
   Start-Sleep -Seconds 3
   Add-Type -AssemblyName System.Windows.Forms
   $f = New-Object Windows.Forms.Form
-  $f.Text = 'NT DMS 확장팩 설치 - 마지막 1단계'; $f.TopMost = $true; $f.StartPosition = 'Manual'
-  $f.Size = New-Object Drawing.Size(460, 330); $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false
-  $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $f.Location = New-Object Drawing.Point(($wa.Right - 480), ($wa.Bottom - 350))
+  $f.Text = 'NT DMS 확장팩 설치 - 마지막 단계 (이 PC 처음 한 번만)'; $f.TopMost = $true; $f.StartPosition = 'Manual'
+  $f.Size = New-Object Drawing.Size(560, 470); $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false
+  $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $f.Location = New-Object Drawing.Point(($wa.Right - 580), ($wa.Bottom - 490))
   $l = New-Object Windows.Forms.Label; $l.Font = New-Object Drawing.Font('Malgun Gothic', 11)
-  $l.Location = New-Object Drawing.Point(16, 12); $l.Size = New-Object Drawing.Size(420, 220)
-  $l.Text = "개발자 모드는 자동으로 켜 두었습니다.`n`n① 엣지 확장 화면 맨 위의`n    [압축 풀린 항목 로드] 버튼 클릭`n② 폴더 선택 창 아래 '폴더' 칸에 Ctrl+V → [폴더 선택]`n    (C:\NT-DMS-Ext 는 이미 복사해 두었습니다)`n`n※ 버튼이 안 보이면: 왼쪽 위 ☰ 메뉴 → 맨 아래 [개발자 모드] 켜기`n다 하면 아래 [완료]를 누르세요."
-  $bt = New-Object Windows.Forms.Button; $bt.Text = '완료'; $bt.Font = New-Object Drawing.Font('Malgun Gothic', 11, [Drawing.FontStyle]::Bold)
-  $bt.Size = New-Object Drawing.Size(120, 40); $bt.Location = New-Object Drawing.Point(160, 238); $bt.DialogResult = 'OK'
-  $f.Controls.Add($l); $f.Controls.Add($bt); $f.AcceptButton = $bt
+  $l.Location = New-Object Drawing.Point(16, 12); $l.Size = New-Object Drawing.Size(520, 330)
+  $l.Text = "아래 순서대로 하세요. 다 되면 이 창은 저절로 닫힙니다.`n`n" +
+    "① 아래 파란 [확장 화면 열기] 버튼을 누르세요.`n" +
+    "    → 엣지 주소창이 edge://extensions 인 화면이 열립니다.`n`n" +
+    "② 그 화면 왼쪽 맨 아래 [개발자 모드] 스위치를 켜세요.`n" +
+    "    (왼쪽 메뉴가 안 보이면 화면 왼쪽 위 ☰ 를 누르면 나옵니다)`n`n" +
+    "③ 스위치를 켜면 화면 맨 위에 버튼 3개가 새로 생깁니다.`n" +
+    "    그중 맨 왼쪽 첫 번째 버튼 (이름 끝이 '로드') 을 누르세요.`n`n" +
+    "④ 폴더 고르는 창이 뜨면, 창 맨 위 주소칸을 클릭`n" +
+    "    → Ctrl+V → Enter → 오른쪽 아래 [폴더 선택]`n" +
+    "    (C:\NT-DMS-Ext 주소는 이미 복사해 두었습니다)"
+  $op = New-Object Windows.Forms.Button; $op.Text = '확장 화면 열기'; $op.Font = New-Object Drawing.Font('Malgun Gothic', 11, [Drawing.FontStyle]::Bold)
+  $op.BackColor = [Drawing.Color]::FromArgb(0, 95, 184); $op.ForeColor = [Drawing.Color]::White; $op.FlatStyle = 'Flat'
+  $op.Size = New-Object Drawing.Size(200, 44); $op.Location = New-Object Drawing.Point(60, 360)
+  $op.Add_Click({ Set-Clipboard -Value $dest; Start-Process msedge -ArgumentList '--new-window','--start-maximized','edge://extensions/' })
+  $bt = New-Object Windows.Forms.Button; $bt.Text = '다 했어요'; $bt.Font = New-Object Drawing.Font('Malgun Gothic', 11)
+  $bt.Size = New-Object Drawing.Size(200, 44); $bt.Location = New-Object Drawing.Point(290, 360); $bt.DialogResult = 'OK'
+  $f.Controls.Add($l); $f.Controls.Add($op); $f.Controls.Add($bt)
   $timer = New-Object Windows.Forms.Timer; $timer.Interval = 2000
   $timer.Add_Tick({ if (Registered) { $timer.Stop(); $f.DialogResult = 'OK'; $f.Close() } })   # 등록되면 자동으로 닫힘
   $timer.Start(); $f.ShowDialog() | Out-Null; $timer.Stop()
