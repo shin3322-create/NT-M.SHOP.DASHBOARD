@@ -33,14 +33,41 @@ try { Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentLi
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
 
-# 4) 처음 설치하는 PC: 엣지 보안 규칙상 '압축 풀린 확장 로드'를 한 번만 직접 눌러야 함 → 안내 후 자동 확인
+# 4) 처음 설치하는 PC: 엣지 '개발자 모드'를 미리 켜 두고, 확장 화면을 크게 열어 '압축 풀린 항목 로드'만 누르게 함
 if (-not (Registered)) {
+  # 엣지가 꺼진 상태에서 모든 프로필의 개발자 모드 설정을 켬
+  $root = "$env:LOCALAPPDATA\Microsoft\Edge\User Data"
+  foreach ($d in Get-ChildItem $root -Directory -ErrorAction SilentlyContinue) {
+    $p = Join-Path $d.FullName 'Preferences'
+    if (-not (Test-Path $p)) { continue }
+    try {
+      $t = [IO.File]::ReadAllText($p)
+      if ($t -match '"developer_mode"\s*:\s*false') { $t = $t -replace '"developer_mode"\s*:\s*false', '"developer_mode":true' }
+      elseif ($t -notmatch '"developer_mode"') {
+        if ($t -match '"extensions"\s*:\s*\{') { $t = $t -replace '"extensions"\s*:\s*\{', '"extensions":{"ui":{"developer_mode":true},' }
+      }
+      [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding($false)))
+    } catch {}
+  }
   Set-Clipboard -Value $dest
-  Start-Process msedge 'edge://extensions/'
+  # 창을 최대화해서 열어야 왼쪽 메뉴(개발자 모드)가 접히지 않음
+  Start-Process msedge -ArgumentList '--new-window','--start-maximized','edge://extensions/'
   Start-Sleep -Seconds 3
-  Msg "이 PC는 처음 설치라서 딱 한 번만 직접 눌러 주세요.`n`n① 엣지 확장 화면 왼쪽 아래 [개발자 모드] 켜기`n② 위쪽 [압축 풀린 파일 로드] 클릭`n③ 폴더 창 맨 위 주소칸 클릭 → Ctrl+V → Enter → [폴더 선택]`n   (주소 C:\NT-DMS-Ext 는 이미 복사해 두었습니다)`n`n다 했으면 이 창의 [확인]을 누르세요. 설치를 자동으로 확인합니다." | Out-Null
-  for ($i = 0; $i -lt 60 -and -not (Registered); $i++) { Start-Sleep -Seconds 2 }
-  # 엣지가 설정 파일을 늦게 저장하는 경우 대비: 엣지를 닫아 저장시킨 뒤 다시 확인
+  Add-Type -AssemblyName System.Windows.Forms
+  $f = New-Object Windows.Forms.Form
+  $f.Text = 'NT DMS 확장팩 설치 - 마지막 1단계'; $f.TopMost = $true; $f.StartPosition = 'Manual'
+  $f.Size = New-Object Drawing.Size(460, 330); $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false
+  $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $f.Location = New-Object Drawing.Point(($wa.Right - 480), ($wa.Bottom - 350))
+  $l = New-Object Windows.Forms.Label; $l.Font = New-Object Drawing.Font('Malgun Gothic', 11)
+  $l.Location = New-Object Drawing.Point(16, 12); $l.Size = New-Object Drawing.Size(420, 220)
+  $l.Text = "개발자 모드는 자동으로 켜 두었습니다.`n`n① 엣지 확장 화면 맨 위의`n    [압축 풀린 항목 로드] 버튼 클릭`n② 폴더 선택 창 아래 '폴더' 칸에 Ctrl+V → [폴더 선택]`n    (C:\NT-DMS-Ext 는 이미 복사해 두었습니다)`n`n※ 버튼이 안 보이면: 왼쪽 위 ☰ 메뉴 → 맨 아래 [개발자 모드] 켜기`n다 하면 아래 [완료]를 누르세요."
+  $bt = New-Object Windows.Forms.Button; $bt.Text = '완료'; $bt.Font = New-Object Drawing.Font('Malgun Gothic', 11, [Drawing.FontStyle]::Bold)
+  $bt.Size = New-Object Drawing.Size(120, 40); $bt.Location = New-Object Drawing.Point(160, 238); $bt.DialogResult = 'OK'
+  $f.Controls.Add($l); $f.Controls.Add($bt); $f.AcceptButton = $bt
+  $timer = New-Object Windows.Forms.Timer; $timer.Interval = 2000
+  $timer.Add_Tick({ if (Registered) { $timer.Stop(); $f.DialogResult = 'OK'; $f.Close() } })   # 등록되면 자동으로 닫힘
+  $timer.Start(); $f.ShowDialog() | Out-Null; $timer.Stop()
+  for ($i = 0; $i -lt 10 -and -not (Registered); $i++) { Start-Sleep -Seconds 2 }
   if (-not (Registered)) { Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep -Seconds 3 }
 }
 Start-Process msedge 'https://www.bmwdms.co.kr/'
