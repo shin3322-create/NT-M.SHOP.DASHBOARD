@@ -1511,8 +1511,9 @@ function startDmsSyncStatus(){
       const t = new Date(data);
       const mins = Math.round((Date.now() - t.getTime())/60000);
       const hm = t.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Seoul"});
-      const late = mins > 20 && dmsWorkTimeKST();
-      el.textContent = late ? `⚠ DMS 자동입력 멈춤 (마지막 ${hm}) · DMS 로그인 확인` : `DMS 자동입력 ${hm}`;
+      // 확장팩 2.0(화면 읽기): 직원이 DMS 리포트를 조회할 때만 반영 → 근무시간 중 3시간 넘게 반영이 없으면 안내
+      const late = mins > 180 && dmsWorkTimeKST();
+      el.textContent = late ? `⚠ DMS 반영 3시간 지남 (마지막 ${hm}) · DMS 리포트 조회 필요` : `DMS 마지막 반영 ${hm}`;
       el.style.color = late ? "#d93025" : "";
       el.style.fontWeight = late ? "700" : "";
     }catch(e){ el.textContent = ""; }

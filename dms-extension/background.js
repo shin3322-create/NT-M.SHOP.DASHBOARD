@@ -273,40 +273,39 @@ async function sync(ro, resv){
   return { ro: ro.length, resv: resv.length, saDocs: res.sa, rcDocs: res.rc, skipped: skipped.length };
 }
 
-/* ---------- 인보이스 미종료 RO 목록 → 서버(config_kv 'dms_open_ro') ---------- */
-let lastOpenMsg = "";
-async function pushOpenRo(rows, all){
-  const c = await cfg();
-  if (!c.token) return;
-  const list = rows.map(r => ({ ro_no: s(r.ro), stat: s(r.stat), branch: BRANCH_BY_NAME[s(r.brch)] || "", sa_name: s(r.sa),
-                                car_no: s(r.car), open_date: datePart(r.pub) || datePart(r.acpt) }))
-                   .filter(r => r.branch && r.open_date);
-  const allList = Array.isArray(all)
-    ? all.map(a => ({ r: s(a.r), c: s(a.c).replace(/\s/g, ""), b: BRANCH_BY_NAME[s(a.b)] || "", s: s(a.s), d: datePart(a.d), t: s(a.t) }))
-         .filter(a => a.r && a.d)
-    : null;
-  await rpc(c, "dms_push_open_ro", { p_token: c.token, p_rows: list, p_all: allList });
-}
-
 async function setStatus(st){
   await chrome.storage.local.set({ status: Object.assign({ at: new Date().toISOString() }, st) });
   chrome.action.setBadgeText({ text: st.ok ? "" : "!" });
   chrome.action.setBadgeBackgroundColor({ color: st.ok ? "#1baf7a" : "#d93025" });
 }
 
+/* ---------- 2.0 화면 읽기: 직원이 조회한 화면 내용 반영 ---------- */
+// RO 상태를 서버에 누적 → 서버가 '인보이스 미종료 RO' 목록을 계산 (화면에 나온 RO만 갱신)
+async function mergeRo(rows){
+  const c = await cfg();
+  const list = rows.map(r => ({ r: s(r.roNm), c: s(r.carNo).replace(/\s/g, ""), b: BRANCH_BY_NAME[s(r.asBrch)] || "",
+                                s: s(r.chrgSaNm), d: datePart(r.publishDt) || datePart(r.carAcptDtime), t: s(r.roStat) }))
+                   .filter(x => x.r && x.b && x.d);
+  if (!list.length) return 0;
+  return rpc(c, "dms_merge_ro", { p_token: c.token, p_rows: list });
+}
+let queue = Promise.resolve();
 chrome.runtime.onMessage.addListener((msg) => {
   if (!msg || msg.kind !== "dms") return;
   const p = msg.payload || {};
-  if (p.type === "status") { setStatus({ ok: false, msg: p.msg }); return; }
-  if (p.type === "data") {
-    sync(p.ro || [], p.resv || [])
-      .then(async r => {
-        if (Array.isArray(p.openRo)) {
-          try { await pushOpenRo(p.openRo, p.roAll); lastOpenMsg = ` · 미종료 RO ${p.openRo.length}건`; }
-          catch (e) { lastOpenMsg = " · 미종료 RO 저장 실패(서버 업데이트 필요)"; }
-        }
-        setStatus({ ok: true, msg: `RO ${r.ro}건 · 예약 ${r.resv}건 확인 → SA ${r.saDocs}건 · 리셉션 ${r.rcDocs}건 갱신` + (r.skipped ? ` (SA 미매칭 ${r.skipped}건 건너뜀)` : "") + lastOpenMsg });
-      })
-      .catch(e => setStatus({ ok: false, msg: String(e.message || e) }));
-  }
+  if (p.type !== "capture" || !Array.isArray(p.rows) || !p.rows.length) return;
+  const pageInfo = p.pages > 1 ? ` (${p.page}/${p.pages}쪽)` : "";
+  queue = queue.then(async () => {
+    try {
+      if (p.kind === "ro") {
+        const r = await sync(p.rows, []);
+        let openMsg = "";
+        try { await mergeRo(p.rows); } catch (e) { openMsg = " · 미종료 RO 저장 실패(서버 설정 17번 필요)"; }
+        await setStatus({ ok: true, msg: `RO 리포트 ${p.rows.length}건${pageInfo} → SA ${r.saDocs}건 갱신` + (r.skipped ? ` (SA 미매칭 ${r.skipped}건)` : "") + openMsg });
+      } else if (p.kind === "resv") {
+        const r = await sync([], p.rows);
+        await setStatus({ ok: true, msg: `예약 현황 ${p.rows.length}건${pageInfo} → 리셉션 ${r.rcDocs}건 갱신` });
+      }
+    } catch (e) { await setStatus({ ok: false, msg: String(e.message || e) }); }
+  });
 });
