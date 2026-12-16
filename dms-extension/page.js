@@ -38,6 +38,7 @@
       }
       const name = KIND === "ro" ? "RO" : "예약";
       if (auto){
+        clearTimeout(watchdog);
         auto.total += rows.length;
         if (page < pages) { setTimeout(() => ds.page(page + 1), 800); return; }   // 버튼 조회: 마지막 쪽까지 넘김
         auto.idx++;
@@ -52,25 +53,50 @@
   }
 
   /* 오늘 날짜 + 조회 기준을 맞추고 DMS의 [조회] 버튼을 누름 */
+  function todayStr(sample){
+    const d = new Date(), y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), dd = String(d.getDate()).padStart(2,"0");
+    const mt = /^\d{4}([-.\/]?)\d{2}\1\d{2}$/.exec(String(sample || "").trim());
+    const sep = mt ? mt[1] : "-";
+    return y + sep + m + sep + dd;
+  }
+  function popupText(){   // DMS가 띄운 경고창/알림 문구
+    const sel = ".k-window:visible .k-window-content, .k-dialog:visible .k-dialog-content, .k-notification:visible, .k-popup-edit-form:visible";
+    try { return ($()(sel).map((i, e) => $()(e).text().trim()).get().filter(Boolean).join(" / ") || "").slice(0, 120); } catch(e){ return ""; }
+  }
+  let watchdog = null, diag = {};
   function runStep(){
     const j = $();
+    diag = { step: auto.steps[auto.idx] };
     try {
       const basis = auto.steps[auto.idx];
-      const dd = j("#sDay").data("kendoExtDropDownList");
-      if (dd && basis) { dd.value(basis); dd.trigger("change"); }
-      const today = new Date(); today.setHours(0,0,0,0);
+      const dd = j("#sDay").data("kendoExtDropDownList") || j("#sDay").data("kendoDropDownList");
+      diag.dd = dd ? "있음" : "없음";
+      if (dd && basis) { dd.value(basis); dd.trigger("change"); diag.basis = dd.value(); }
       ["sSearchStartDt", "sSearchEndDt"].forEach(id => {
-        const dp = j("#" + id).data("kendoExtMaskedDatePicker") || j("#" + id).data("kendoDatePicker");
-        if (dp) { dp.value(today); dp.trigger("change"); }
+        const el = j("#" + id);
+        const dp = el.data("kendoExtMaskedDatePicker") || el.data("kendoDatePicker");
+        const want = todayStr(el.val());
+        if (dp) { dp.value(want); if (!dp.value()) { const t = new Date(); t.setHours(0,0,0,0); dp.value(t); } dp.trigger("change"); }
+        else el.val(want).trigger("change");
+        diag[id] = (dp ? "" : "(입력칸)") + el.val();
       });
-      j("#btnSearch").trigger("click");
-    } catch(e){ const m = "자동 조회 실패: " + (e.message || e); auto = null; toast(m, true); report(m, false); }
+      const btn = j("#btnSearch");
+      diag.btn = btn.length ? "있음" : "없음";
+      btn.trigger("click");
+    } catch(e){ diag.err = e.message || String(e); }
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {      // 20초 안에 결과가 안 오면 원인 정보를 보여 줌
+      if (!auto) return;
+      const why = `기준 ${diag.basis || diag.step}(${diag.dd}) · 기간 ${diag.sSearchStartDt}~${diag.sSearchEndDt} · 조회버튼 ${diag.btn}` +
+                  (diag.err ? ` · 오류 ${diag.err}` : "") + (popupText() ? ` · DMS창: ${popupText()}` : "");
+      const m = "자동 조회 응답 없음 → 이 화면을 캡처해서 보내 주세요. [" + why + "]";
+      auto = null; toast(m, true); report(m, false);
+    }, 20000);
   }
   function start(steps){
     if (auto) return;
     if (!grid()) { report("화면이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.", false); return; }
     auto = { steps, idx: 0, total: 0 };
-    setTimeout(() => { if (auto) { auto = null; const m = "조회 응답이 없습니다. DMS 화면에서 직접 [조회]를 눌러 주세요."; toast(m, true); report(m, false); } }, 90000);
     toast(KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
     runStep();
   }
