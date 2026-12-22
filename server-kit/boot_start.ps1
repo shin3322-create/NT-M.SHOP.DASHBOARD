@@ -35,6 +35,6 @@ Start-Sleep -Seconds 20
 $i = Get-ScheduledTaskInfo -TaskName 'NT-Supabase-Boot'
 $state = (Get-ScheduledTask -TaskName 'NT-Supabase-Boot').State
 Write-Host ""
-Write-Host "  작업 상태: $state (Running 이면 정상) / 결과 코드: $($i.LastTaskResult)"
+Write-Host "  작업 상태: $state / 결과 코드: $($i.LastTaskResult)  (0 또는 267009 면 정상)"
 $r = $null; try { $r = (Invoke-WebRequest -UseBasicParsing 'https://nt-server.tail55a6d4.ts.net/auth/v1/health' -TimeoutSec 15).StatusCode } catch { $r = $_.Exception.Message }
 Write-Host "  대시보드 서버 응답: $r (401 또는 200 이면 정상)"
