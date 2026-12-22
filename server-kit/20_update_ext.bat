@@ -15,7 +15,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "foreach($f in $files){ Invoke-WebRequest -UseBasicParsing \"$base/dms-extension/$f\" -OutFile (Join-Path $tmp $f) };" ^
   "foreach($d in $dests){ foreach($f in $files){ Copy-Item (Join-Path $tmp $f) $d -Force } };" ^
   "$inst='C:\NT-Server\NT-Server\installer'; if(Test-Path $inst){ foreach($f in 'install.ps1','CLICK_INSTALL.bat','install_chrome.ps1','CLICK_INSTALL_CHROME.bat'){ Invoke-WebRequest -UseBasicParsing \"$base/server-kit/installer/$f\" -OutFile (Join-Path $inst $f) } };" ^
-  "$v=(Get-Content (Join-Path $tmp 'manifest.json') -Raw | ConvertFrom-Json).version;" ^
+  "$v=(Get-Content (Join-Path $tmp 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version;" ^
   "Get-Process msedge,chrome -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2;" ^
   "Start-Process msedge 'https://www.bmwdms.co.kr/';" ^
   "Write-Host ''; Write-Host ('  완료: 확장팩 버전 ' + $v + ' (' + ($dests -join ', ') + ')') -ForegroundColor Green"
