@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NT DMS 확장팩",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "DMS 화면의 [리셉션]/[어드바이저] 버튼으로 오늘 리포트를 조회하고, 조회된 화면 내용을 AS 대시보드에 반영합니다. (DMS에 직접 요청하지 않음)",
   "permissions": [
     "storage"

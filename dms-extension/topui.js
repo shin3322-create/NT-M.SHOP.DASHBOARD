@@ -68,7 +68,7 @@
     const BTNS = [
       { kind: "resv", mode: "today", label: "리셉션",   tip: "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" },
       { kind: "ro",   mode: "today", label: "어드바이저", tip: "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영" },
-      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 90일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 하루 1번(아침)이면 충분" } ];
+      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 30일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 하루 1번(아침)이면 충분" } ];
     for (const d of BTNS){
       const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
       b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : "#fff") + ";color:#1c3c6e";
