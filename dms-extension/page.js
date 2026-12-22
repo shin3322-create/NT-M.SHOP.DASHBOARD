@@ -10,7 +10,8 @@
   if (!KIND) return;
   const DROP = ["custPhone","resvPhone","resvNm","custOpi","roNote","ordDlrOpinionMtr","inDlrOpinionMtr","dlrOpi","regUsrIp","custNo"];
   const $ = () => window.jQuery;
-  let auto = null;   // 버튼으로 시작한 조회: { steps:[basis…], idx, total }
+  let auto = null;
+  const OPEN_DAYS = 90;   // [미종료 RO] 버튼: RO발행일 기준 최근 90일   // 버튼으로 시작한 조회: { steps:[basis…], idx, total }
 
   function toast(msg, warn){
     let el = document.getElementById("nt-dms-toast");
@@ -33,7 +34,7 @@
       const rows = ds.view().map(r => { const o = r.toJSON ? r.toJSON() : Object.assign({}, r); DROP.forEach(k => delete o[k]); return o; });
       const page = ds.page() || 1, pages = ds.totalPages() || 1;
       if (rows.length){
-        window.postMessage({ source: "nt-dms", type: "capture", kind: KIND, rows, page, pages, total: ds.total(),
+        window.postMessage({ source: "nt-dms", type: "capture", kind: KIND, mode: auto ? auto.mode : "", rows, page, pages, total: ds.total(),
                              basis: val("sDay"), start: val("sSearchStartDt"), end: val("sSearchEndDt"), at: new Date().toISOString() }, location.origin);
       }
       const name = KIND === "ro" ? "RO" : "예약";
@@ -43,7 +44,7 @@
         if (page < pages) { setTimeout(() => ds.page(page + 1), 800); return; }   // 버튼 조회: 마지막 쪽까지 넘김
         auto.idx++;
         if (auto.idx < auto.steps.length) { setTimeout(() => runStep(), 800); return; }
-        const msg = `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
+        const msg = auto.mode === "open" ? `미종료 RO 확인 완료: 최근 90일 RO ${auto.total}건 확인 ✓ (대시보드 목록 갱신)` : `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
         auto = null; toast(msg); report(msg, true); return;
       }
       if (!rows.length) return;
@@ -53,8 +54,8 @@
   }
 
   /* 오늘 날짜 + 조회 기준을 맞추고 DMS의 [조회] 버튼을 누름 */
-  function todayStr(sample){
-    const d = new Date(), y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), dd = String(d.getDate()).padStart(2,"0");
+  function todayStr(sample, offset){
+    const d = new Date(Date.now() + (offset || 0) * 86400e3), y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), dd = String(d.getDate()).padStart(2,"0");
     const mt = /^\d{4}([-.\/]?)\d{2}\1\d{2}$/.exec(String(sample || "").trim());
     const sep = mt ? mt[1] : "-";
     return y + sep + m + sep + dd;
@@ -66,17 +67,17 @@
   let watchdog = null, diag = {};
   function runStep(){
     const j = $();
-    diag = { step: auto.steps[auto.idx] };
+    diag = { step: auto.steps[auto.idx].basis };
     try {
-      const basis = auto.steps[auto.idx];
+      const st = auto.steps[auto.idx], basis = st.basis;
       const dd = j("#sDay").data("kendoExtDropDownList") || j("#sDay").data("kendoDropDownList");
       diag.dd = dd ? "있음" : "없음";
       if (dd && basis) { dd.value(basis); dd.trigger("change"); diag.basis = dd.value(); }
-      ["sSearchStartDt", "sSearchEndDt"].forEach(id => {
+      [["sSearchStartDt", st.from || 0], ["sSearchEndDt", 0]].forEach(([id, off]) => {
         const el = j("#" + id);
         const dp = el.data("kendoExtMaskedDatePicker") || el.data("kendoDatePicker");
-        const want = todayStr(el.val());
-        if (dp) { dp.value(want); if (!dp.value()) { const t = new Date(); t.setHours(0,0,0,0); dp.value(t); } dp.trigger("change"); }
+        const want = todayStr(el.val(), off);
+        if (dp) { dp.value(want); if (!dp.value()) { const t = new Date(Date.now() + off * 86400e3); t.setHours(0,0,0,0); dp.value(t); } dp.trigger("change"); }
         else el.val(want).trigger("change");
         diag[id] = (dp ? "" : "(입력칸)") + el.val();
       });
@@ -93,11 +94,11 @@
       auto = null; toast(m, true); report(m, false);
     }, 20000);
   }
-  function start(steps){
+  function start(steps, mode){
     if (auto) return;
     if (!grid()) { report("화면이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.", false); return; }
-    auto = { steps, idx: 0, total: 0 };
-    toast(KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
+    auto = { steps, idx: 0, total: 0, mode };
+    toast(mode === "open" ? "미종료 RO: 최근 90일 RO 확인 중… (쪽이 많아 1~3분 걸립니다)" : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
     runStep();
   }
   // 상단 버튼(topui.js)에서 오는 명령
@@ -105,7 +106,10 @@
     const d = ev.data;
     if (!d || d.source !== "nt-dms-cmd" || d.kind !== KIND) return;
     if (d.cmd === "ping") { try { ev.source.postMessage({ source: "nt-dms-ui", type: "ready", kind: KIND, ready: !!grid() }, location.origin); } catch(e){} }
-    if (d.cmd === "query") start(KIND === "ro" ? ["csltEndDt", "calcDt"] : ["resvDt"]);   // RO: RO발행일 → 정산완료일 / 예약: 예약일
+    if (d.cmd === "query") {
+      if (KIND === "ro" && d.mode === "open") start([{ basis: "csltEndDt", from: -OPEN_DAYS }], "open");   // RO발행일 최근 90일 → 인보이스 미종료 확인
+      else start(KIND === "ro" ? [{ basis: "csltEndDt" }, { basis: "calcDt" }] : [{ basis: "resvDt" }], "today");   // RO: RO발행일 → 정산완료일 / 예약: 예약일
+    }
   });
   // 표가 만들어지면 '내용이 바뀔 때' 이벤트에 연결 (화면 확인용 타이머, DMS 요청 없음)
   let tries = 0;

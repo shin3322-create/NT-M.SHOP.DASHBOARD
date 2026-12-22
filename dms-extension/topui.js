@@ -27,7 +27,7 @@
       setTimeout(() => { window.removeEventListener("message", h); resolve(false); }, 700);
     });
   }
-  async function go(kind, btn){
+  async function go(kind, btn, mode){
     const r = REPORTS[kind];
     btn.disabled = true; const old = btn.textContent; btn.textContent = "조회 중…";
     try {
@@ -38,11 +38,11 @@
       for (let i = 0; i < 60 && !ready; i++){ await sleep(500); f = frameFor(kind); if (f) ready = await ask(f, kind); }
       if (!ready) throw new Error(`'${r.menu}' 화면이 열리지 않았습니다. 메뉴에서 직접 열어 주세요.`);
       // 3) 오늘 날짜로 조회 명령
-      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "query", kind }, location.origin);
+      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "query", kind, mode: mode || "today" }, location.origin);
       const done = await new Promise((resolve) => {
         const h = (ev) => { const d = ev.data; if (d && d.source === "nt-dms-ui" && d.type === "done" && d.kind === kind){ window.removeEventListener("message", h); resolve(d); } };
         window.addEventListener("message", h);
-        setTimeout(() => { window.removeEventListener("message", h); resolve({ ok: false, msg: "시간 초과 — 화면에서 결과를 확인해 주세요." }); }, 120000);
+        setTimeout(() => { window.removeEventListener("message", h); resolve({ ok: false, msg: "시간 초과 — 화면에서 결과를 확인해 주세요." }); }, mode === "open" ? 600000 : 120000);
       });
       flash(btn, done.ok ? "✓ 완료" : "확인 필요", !done.ok, done.msg);
     } catch(e){ flash(btn, "확인 필요", true, e.message); }
@@ -65,15 +65,18 @@
     const handle = document.createElement("span"); handle.textContent = "⠿"; handle.title = "끌어서 위치 이동";
     handle.style.cssText = "cursor:move;color:#cfe0ff;padding:0 4px;font-size:16px";
     dock.appendChild(handle);
-    for (const kind of ["resv", "ro"]){
-      const b = document.createElement("button"); b.textContent = REPORTS[kind].label;
-      b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:#fff;color:#1c3c6e";
-      b.title = kind === "resv" ? "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" : "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영";
-      b.addEventListener("click", () => go(kind, b));
+    const BTNS = [
+      { kind: "resv", mode: "today", label: "리셉션",   tip: "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" },
+      { kind: "ro",   mode: "today", label: "어드바이저", tip: "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영" },
+      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 90일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 하루 1번(아침)이면 충분" } ];
+    for (const d of BTNS){
+      const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
+      b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : "#fff") + ";color:#1c3c6e";
+      b.addEventListener("click", () => go(d.kind, b, d.mode));
       dock.appendChild(b);
     }
     document.body.appendChild(dock);
-    if (pos) place(pos.x, pos.y); else place(window.innerWidth - 260, window.innerHeight - 70);
+    if (pos) place(pos.x, pos.y); else place(window.innerWidth - 350, window.innerHeight - 70);
     // 드래그 이동 (손잡이 ⠿ 또는 버튼 사이 빈 곳을 잡고 이동)
     let drag = null;
     dock.addEventListener("mousedown", (e) => { if (e.target.tagName === "BUTTON") return; drag = { dx: e.clientX - dock.offsetLeft, dy: e.clientY - dock.offsetTop }; e.preventDefault(); });

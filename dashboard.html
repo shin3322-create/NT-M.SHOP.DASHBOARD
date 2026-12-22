@@ -413,7 +413,7 @@
     <div class="card">
       <div class="section-head">
         <h2>인보이스 미종료 RO (7일 초과)</h2>
-        <span class="hint" id="open-ro-hint">RO 발행 후 7일이 지나도록 인보이스 완료가 안 된 RO · DMS 확장팩이 30분마다 갱신 · 인보이스를 완료하면 자동으로 사라집니다</span>
+        <span class="hint" id="open-ro-hint">RO 발행 후 7일이 지나도록 인보이스 완료가 안 된 RO · DMS 화면의 [미종료 RO] 버튼으로 갱신(하루 1번, 아침) · 인보이스를 완료하면 자동으로 사라집니다</span>
       </div>
       <div id="open-ro-wrap" style="margin-top:10px;display:flex;flex-direction:column;gap:16px;"></div>
     </div>
@@ -1793,7 +1793,7 @@ function renderOpenRoTable(){
   if(!wrap) return;
   const hint = document.getElementById("open-ro-hint");
   if(!dmsOpenRo || !Array.isArray(dmsOpenRo.rows)){
-    wrap.innerHTML = '<div class="hint">아직 DMS 확장팩에서 받은 자료가 없습니다 (확장팩 1.0.10 이상 + 서버 업데이트 필요)</div>';
+    wrap.innerHTML = '<div class="hint">아직 자료가 없습니다 — DMS 화면의 [미종료 RO] 버튼을 눌러 주세요 (확장팩 2.2 이상)</div>';
     return;
   }
   const today = todayKST();
@@ -1805,7 +1805,7 @@ function renderOpenRoTable(){
   if(hint && dmsOpenRo.at){
     const t = new Date(dmsOpenRo.at);
     const when = t.toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Seoul"});
-    hint.textContent = `RO 발행 후 ${OPEN_RO_DAYS}일이 지나도록 인보이스 완료가 안 된 RO · 마지막 갱신 ${when} · 인보이스를 완료하면 자동으로 사라집니다`;
+    hint.textContent = `RO 발행 후 ${OPEN_RO_DAYS}일이 지나도록 인보이스 완료가 안 된 RO · 마지막 갱신 ${when} · DMS 화면 [미종료 RO] 버튼으로 갱신 · 인보이스를 완료하면 자동으로 사라집니다`;
   }
   const ro = (typeof isReadOnlyRole === "function") && isReadOnlyRole();
   const byBranch = new Map();

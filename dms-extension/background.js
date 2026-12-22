@@ -299,7 +299,10 @@ chrome.runtime.onMessage.addListener((msg) => {
   const pageInfo = p.pages > 1 ? ` (${p.page}/${p.pages}쪽)` : "";
   queue = queue.then(async () => {
     try {
-      if (p.kind === "ro") {
+      if (p.kind === "ro" && p.mode === "open") {          // [미종료 RO] 버튼: RO 상태만 누적 (SA 일 기록은 건드리지 않음)
+        await mergeRo(p.rows);
+        await setStatus({ ok: true, msg: `미종료 RO 확인 ${p.rows.length}건${pageInfo} → 인보이스 미종료 목록 갱신` });
+      } else if (p.kind === "ro") {
         const r = await sync(p.rows, []);
         let openMsg = "";
         try { await mergeRo(p.rows); } catch (e) { openMsg = " · 미종료 RO 저장 실패(서버 설정 17번 필요)"; }
