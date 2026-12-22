@@ -1129,9 +1129,25 @@ async function init(){
   }
 
   const userId = sessionData.session.user.id;
-  const { data: profile, error: profileErr } = await supabaseClient.from("profiles").select("*").eq("id", userId).maybeSingle();
+  const loadProfile = ()=> supabaseClient.from("profiles").select("*").eq("id", userId).maybeSingle();
+  let { data: profile, error: profileErr } = await loadProfile();
   if(profileErr || !profile){
-    document.getElementById("app-loading").textContent = "사용자 정보를 불러오지 못했습니다. 다시 로그인해 주세요.";
+    // 서버 재시작 등으로 로그인 토큰이 만료된 경우: 토큰을 새로 받아 한 번 더 시도
+    console.warn("profile load failed, retry after refresh", profileErr);
+    try{ await supabaseClient.auth.refreshSession(); }catch(e){}
+    await new Promise(r=>setTimeout(r, 1500));
+    ({ data: profile, error: profileErr } = await loadProfile());
+  }
+  if(profileErr || !profile){
+    // 그래도 안 되면 저장된 로그인 정보를 지우고 로그인 화면으로 (서버가 꺼져 있으면 안내만)
+    const down = profileErr && /fetch|network|Failed/i.test(String(profileErr.message||profileErr));
+    if(down){
+      document.getElementById("app-loading").textContent = "대시보드 서버에 연결할 수 없습니다. 서버 PC가 켜져 있고 로그인되어 있는지 확인해 주세요.";
+      return;
+    }
+    document.getElementById("app-loading").textContent = "로그인 정보가 만료되었습니다. 로그인 화면으로 이동합니다…";
+    try{ await supabaseClient.auth.signOut({ scope: "local" }); }catch(e){}
+    setTimeout(()=>{ window.location.href = "index.html"; }, 1500);
     return;
   }
   myProfile = profile;
