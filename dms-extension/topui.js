@@ -7,6 +7,14 @@
     ro:   { label: "어드바이저", menu: "RO 리포트",       path: "selectRawRptByRoRptMain" }
   };
   const POS_KEY = "nt-dms-btn-pos";
+  // 대시보드 🔍 링크(#nt-ro=RO번호|발행일)로 열린 경우: 기억해 두고 주소에서 지움
+  try {
+    const m = /[#&]nt-ro=([^&]+)/.exec(location.hash);
+    if (m) {
+      sessionStorage.setItem("nt-ro-pending", decodeURIComponent(m[1]));
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  } catch(e){}
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
   function frameFor(kind){
@@ -27,7 +35,7 @@
       setTimeout(() => { window.removeEventListener("message", h); resolve(false); }, 700);
     });
   }
-  async function go(kind, btn, mode, days){
+  async function go(kind, btn, mode, days, extra){
     const r = REPORTS[kind];
     btn.disabled = true; const old = btn.textContent; btn.textContent = "조회 중…";
     try {
@@ -38,7 +46,7 @@
       for (let i = 0; i < 60 && !ready; i++){ await sleep(500); f = frameFor(kind); if (f) ready = await ask(f, kind); }
       if (!ready) throw new Error(`'${r.menu}' 화면이 열리지 않았습니다. 메뉴에서 직접 열어 주세요.`);
       // 3) 오늘 날짜로 조회 명령
-      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "query", kind, mode: mode || "today", days: days || 0 }, location.origin);
+      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "query", kind, mode: mode || "today", days: days || 0, ro: extra && extra.ro, from: extra && extra.from }, location.origin);
       const done = await new Promise((resolve) => {
         const h = (ev) => { const d = ev.data; if (d && d.source === "nt-dms-ui" && d.type === "done" && d.kind === kind){ window.removeEventListener("message", h); resolve(d); } };
         window.addEventListener("message", h);
@@ -77,6 +85,13 @@
     }
     document.body.appendChild(dock);
     if (pos) place(pos.x, pos.y); else place(window.innerWidth - 350, window.innerHeight - 70);
+    // 대시보드에서 요청한 RO 조회 실행
+    let pend = null; try { pend = sessionStorage.getItem("nt-ro-pending"); sessionStorage.removeItem("nt-ro-pending"); } catch(e){}
+    if (pend) {
+      const [ro, from] = pend.split("|");
+      const roBtn = [...dock.querySelectorAll("button")].find(b => b.textContent === "어드바이저") || document.createElement("button");
+      if (ro) setTimeout(() => go("ro", roBtn, "lookup", 0, { ro, from }), 1500);
+    }
     // 드래그 이동 (손잡이 ⠿ 또는 버튼 사이 빈 곳을 잡고 이동)
     let drag = null;
     dock.addEventListener("mousedown", (e) => { if (e.target.tagName === "BUTTON") return; drag = { dx: e.clientX - dock.offsetLeft, dy: e.clientY - dock.offsetTop }; e.preventDefault(); });

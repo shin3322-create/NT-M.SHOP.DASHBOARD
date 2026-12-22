@@ -1775,6 +1775,7 @@ async function loadOpenRoNotes(){
     // 메모 입력 중이면 화면을 다시 그리지 않음 (입력 내용이 지워지지 않게)
     if(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("open-ro-note")) return;
     renderOpenRoTable();
+    renderReopenRoTable();
   }catch(e){ console.warn("open_ro_notes load error (서버 업데이트 필요)", e); }
 }
 let openRoNotesTimer = null;
@@ -1881,6 +1882,28 @@ function renderOpenRoTable(){
     inp.addEventListener("change", ()=> saveOpenRoNote(inp.dataset.ro, { note: inp.value.trim() }));
   });
 }
+/* RO 재발행 의심: 🔍 = DMS RO 리포트에서 그 RO 조회 (DMS 확장팩 2.3 이상), 확인 = 목록에서 숨김(open_ro_notes에 기록) */
+const reopenKey = (r)=> `reopen|${r.branch||""}|${r.old_ro||""}|${r.new_ro||""}`;
+function dmsRoLink(ro, from){
+  if(!ro) return "";
+  const q = encodeURIComponent(`${ro}|${from||""}`);
+  return `<a href="https://www.bmwdms.co.kr/selectHome.do#nt-ro=${q}" target="nt-dms" title="DMS RO 리포트에서 ${esc(ro)} 조회 (DMS 로그인 + 확장팩 필요)" style="text-decoration:none;margin-left:4px;">🔍</a>`;
+}
+async function dismissReopen(key, label){
+  if(!supabaseClient) return;
+  const row = { ro_no: key, reason: "확인", note: label || "",
+                updated_by: (myProfile?.display_name || myProfile?.email || ""), updated_at: new Date().toISOString() };
+  openRoNotes.set(key, row);
+  renderReopenRoTable();
+  try{
+    const { error } = await supabaseClient.from("open_ro_notes").upsert(row);
+    if(error) throw error;
+    showToast("확인 처리했습니다 (목록에서 숨김)");
+  }catch(e){
+    console.warn(e); openRoNotes.delete(key); renderReopenRoTable();
+    showToast("확인 저장 실패 — 잠시 후 다시 눌러 주세요");
+  }
+}
 function renderReopenRoTable(){
   const tbl = document.getElementById("table-reopen-ro");
   if(!tbl) return;
@@ -1889,28 +1912,40 @@ function renderReopenRoTable(){
     return;
   }
   const bName = (id)=> (roster.branches.find(b=>b.id===id)||{}).name || id || "";
-  const rows = dmsReopenRo.rows;
+  const all = dmsReopenRo.rows;
+  const rows = all.filter(r=> !openRoNotes.has(reopenKey(r)));
+  const hidden = all.length - rows.length;
   const dt = (v)=>{ if(!v) return ""; const t = new Date(v); return isNaN(t) ? String(v) : t.toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"}); };
+  const hint = document.getElementById("reopen-ro-hint");
+  if(hint) hint.textContent = "7일 넘게 미종료였던 RO가 종료(인보이스 완료·RO취소)된 뒤 7일 안에 같은 차량번호로 새 RO가 발행된 건 · 최근 60일 · 🔍 = DMS에서 RO 조회 · [확인] = 목록에서 숨김" + (hidden ? ` · 확인 완료 ${hidden}건 숨김` : "");
   if(!rows.length){
     tbl.innerHTML = '<tbody><tr><td class="hint">해당 건 없음</td></tr></tbody>';
     return;
   }
+  const ro = (typeof isReadOnlyRole === "function") && isReadOnlyRole();
   tbl.innerHTML = `
-    <thead><tr><th>지점</th><th>차량번호</th><th>기존 RO</th><th>기존 SA</th><th>기존 발행일</th><th class="num">미종료 기간</th><th>종료 상태</th><th>종료 확인일</th><th>새 RO</th><th>새 SA</th><th>새 발행일</th><th>새 RO 상태</th></tr></thead>
+    <thead><tr><th>지점</th><th>차량번호</th><th>기존 RO</th><th>기존 SA</th><th>기존 발행일</th><th class="num">미종료 기간</th><th>종료 상태</th><th>종료 확인일</th><th>새 RO</th><th>새 SA</th><th>새 발행일</th><th>새 RO 상태</th><th>확인</th></tr></thead>
     <tbody>${rows.map(r=>`<tr>
       <td><span class="pill ${esc(r.branch||"")}">${esc(bName(r.branch))}</span></td>
       <td>${esc(r.car_no||"")}</td>
-      <td>${esc(r.old_ro||"")}</td>
+      <td>${esc(r.old_ro||"")}${dmsRoLink(r.old_ro, r.old_open)}</td>
       <td>${esc(r.old_sa||"")}</td>
       <td>${esc(r.old_open||"")}</td>
       <td class="num" style="color:var(--critical);font-weight:700;">${esc(String(r.old_days??""))}일</td>
       <td${r.closed_stat==="RO취소"?' style="color:var(--critical);font-weight:700;"':""}>${esc(r.closed_stat||"")}</td>
       <td>${esc(dt(r.closed_at))}</td>
-      <td>${esc(r.new_ro||"")}</td>
+      <td>${esc(r.new_ro||"")}${dmsRoLink(r.new_ro, r.new_open)}</td>
       <td>${esc(r.new_sa||"")}</td>
       <td>${esc(r.new_open||"")}</td>
       <td>${esc(r.new_stat||"")}</td>
+      <td><button type="button" class="stay-status-btn reopen-ok" data-key="${esc(reopenKey(r))}" data-label="${esc(`${r.car_no||""} ${r.old_ro||""}→${r.new_ro||""}`)}" ${ro?'disabled':''}>확인</button></td>
     </tr>`).join("")}</tbody>`;
+  tbl.querySelectorAll(".reopen-ok").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      if(!confirm(`${btn.dataset.label}\n확인 처리하고 목록에서 숨길까요?`)) return;
+      dismissReopen(btn.dataset.key, btn.dataset.label);
+    });
+  });
 }
 function renderStayingTable(){
   const wrap = document.getElementById("staying-wrap");

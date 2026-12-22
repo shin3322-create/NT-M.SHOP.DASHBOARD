@@ -299,7 +299,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   const pageInfo = p.pages > 1 ? ` (${p.page}/${p.pages}쪽)` : "";
   queue = queue.then(async () => {
     try {
-      if (p.kind === "ro" && p.mode === "open") {          // [미종료 RO] 버튼: RO 상태만 누적 (SA 일 기록은 건드리지 않음)
+      if (p.kind === "ro" && (p.mode === "open" || p.mode === "lookup")) {          // [미종료 RO] 버튼: RO 상태만 누적 (SA 일 기록은 건드리지 않음)
         await mergeRo(p.rows);
         await setStatus({ ok: true, msg: `미종료 RO 확인 ${p.rows.length}건${pageInfo} → 인보이스 미종료 목록 갱신` });
       } else if (p.kind === "ro") {
