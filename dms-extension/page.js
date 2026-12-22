@@ -11,6 +11,7 @@
   const DROP = ["custPhone","resvPhone","resvNm","custOpi","roNote","ordDlrOpinionMtr","inDlrOpinionMtr","dlrOpi","regUsrIp","custNo"];
   const $ = () => window.jQuery;
   let auto = null;
+  let auto0days = 30;
   const OPEN_DAYS = 30;   // [미종료 RO] 버튼: RO발행일 기준 최근 30일   // 버튼으로 시작한 조회: { steps:[basis…], idx, total }
 
   function toast(msg, warn){
@@ -44,7 +45,7 @@
         if (page < pages) { setTimeout(() => ds.page(page + 1), 800); return; }   // 버튼 조회: 마지막 쪽까지 넘김
         auto.idx++;
         if (auto.idx < auto.steps.length) { setTimeout(() => runStep(), 800); return; }
-        const msg = auto.mode === "open" ? `미종료 RO 확인 완료: 최근 30일 RO ${auto.total}건 확인 ✓ (대시보드 목록 갱신)` : `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
+        const msg = auto.mode === "open" ? `미종료 RO 확인 완료: 최근 ${auto0days}일 RO ${auto.total}건 확인 ✓ (대시보드 목록 갱신)` : `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
         auto = null; toast(msg); report(msg, true); return;
       }
       if (!rows.length) return;
@@ -98,7 +99,7 @@
     if (auto) return;
     if (!grid()) { report("화면이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.", false); return; }
     auto = { steps, idx: 0, total: 0, mode };
-    toast(mode === "open" ? "미종료 RO: 최근 30일 RO 확인 중… (1분 정도 걸립니다)" : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
+    toast(mode === "open" ? `미종료 RO: 최근 ${auto0days}일 RO 확인 중… (${auto0days > 30 ? "2~3분" : "1분 정도"} 걸립니다)` : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
     runStep();
   }
   // 상단 버튼(topui.js)에서 오는 명령
@@ -107,7 +108,7 @@
     if (!d || d.source !== "nt-dms-cmd" || d.kind !== KIND) return;
     if (d.cmd === "ping") { try { ev.source.postMessage({ source: "nt-dms-ui", type: "ready", kind: KIND, ready: !!grid() }, location.origin); } catch(e){} }
     if (d.cmd === "query") {
-      if (KIND === "ro" && d.mode === "open") start([{ basis: "csltEndDt", from: -OPEN_DAYS }], "open");   // RO발행일 최근 30일 → 인보이스 미종료 확인
+      if (KIND === "ro" && d.mode === "open") { auto0days = d.days === 90 ? 90 : OPEN_DAYS; start([{ basis: "csltEndDt", from: -auto0days }], "open"); }   // RO발행일 최근 30일 → 인보이스 미종료 확인
       else start(KIND === "ro" ? [{ basis: "csltEndDt" }, { basis: "calcDt" }] : [{ basis: "resvDt" }], "today");   // RO: RO발행일 → 정산완료일 / 예약: 예약일
     }
   });

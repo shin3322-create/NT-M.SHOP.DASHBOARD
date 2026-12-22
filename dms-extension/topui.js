@@ -27,7 +27,7 @@
       setTimeout(() => { window.removeEventListener("message", h); resolve(false); }, 700);
     });
   }
-  async function go(kind, btn, mode){
+  async function go(kind, btn, mode, days){
     const r = REPORTS[kind];
     btn.disabled = true; const old = btn.textContent; btn.textContent = "조회 중…";
     try {
@@ -38,7 +38,7 @@
       for (let i = 0; i < 60 && !ready; i++){ await sleep(500); f = frameFor(kind); if (f) ready = await ask(f, kind); }
       if (!ready) throw new Error(`'${r.menu}' 화면이 열리지 않았습니다. 메뉴에서 직접 열어 주세요.`);
       // 3) 오늘 날짜로 조회 명령
-      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "query", kind, mode: mode || "today" }, location.origin);
+      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "query", kind, mode: mode || "today", days: days || 0 }, location.origin);
       const done = await new Promise((resolve) => {
         const h = (ev) => { const d = ev.data; if (d && d.source === "nt-dms-ui" && d.type === "done" && d.kind === kind){ window.removeEventListener("message", h); resolve(d); } };
         window.addEventListener("message", h);
@@ -68,11 +68,11 @@
     const BTNS = [
       { kind: "resv", mode: "today", label: "리셉션",   tip: "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" },
       { kind: "ro",   mode: "today", label: "어드바이저", tip: "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영" },
-      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 30일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 하루 1번(아침)이면 충분" } ];
+      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 30일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 주 1회(월요일 아침) · Shift+클릭 = 90일(처음 1번만)" } ];
     for (const d of BTNS){
       const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
       b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : "#fff") + ";color:#1c3c6e";
-      b.addEventListener("click", () => go(d.kind, b, d.mode));
+      b.addEventListener("click", (e) => go(d.kind, b, d.mode, d.mode === "open" && e.shiftKey ? 90 : 0));
       dock.appendChild(b);
     }
     document.body.appendChild(dock);
