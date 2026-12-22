@@ -1,5 +1,5 @@
 #!/bin/bash
-# RO 재발행 의심 계산 보완 (확장팩 2.x 화면 읽기용)
+# RO 재발행 의심 계산 보완 + 미종료 RO에 'DMS 마지막 확인 시각' 추가 (확장팩 2.x 화면 읽기용)
 #  - 재발행 비교 대상을 '방금 조회한 한 쪽'이 아니라 서버에 누적된 최근 75일 RO 전체로 계산
 #  - RO번호는 지점마다 따로 매겨지므로 지점+RO번호로 구분
 set -e
@@ -94,7 +94,7 @@ begin
   get diagnostics n = row_count;
   delete from nt_private.dms_ro_seen where open_date < today - 200;
   select coalesce(jsonb_agg(jsonb_build_object('ro_no', ro_no, 'stat', stat, 'branch', branch, 'sa_name', sa_name,
-                                               'car_no', car_no, 'open_date', open_date) order by open_date), '[]'::jsonb)
+                                               'car_no', car_no, 'open_date', open_date, 'seen_at', seen_at) order by open_date), '[]'::jsonb)
     into open_rows
     from nt_private.dms_ro_seen
    where coalesce(stat,'') not in ('인보이스 완료', 'RO취소') and open_date >= today - 180;

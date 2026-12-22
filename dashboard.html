@@ -1499,7 +1499,7 @@ function dmsWorkTimeKST(){
   if(day === 6){ const nth = Math.ceil(k.getUTCDate()/7); return nth >= 2 && nth <= 4 && mins >= S && mins < 16*60; }
   return false;
 }
-/* DMS 확장팩 마지막 자동 입력 시각 표시 (업무시간에 20분 넘게 멈추면 빨간색) */
+/* DMS 확장팩 마지막 반영 시각 표시 (근무시간 중 3시간 넘게 반영이 없으면 빨간색) */
 function startDmsSyncStatus(){
   const el = document.getElementById("dms-sync-status");
   if(!el || !supabaseClient) return;
@@ -1513,7 +1513,7 @@ function startDmsSyncStatus(){
       const hm = t.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Seoul"});
       // 확장팩 2.0(화면 읽기): 직원이 DMS 리포트를 조회할 때만 반영 → 근무시간 중 3시간 넘게 반영이 없으면 안내
       const late = mins > 180 && dmsWorkTimeKST();
-      el.textContent = late ? `⚠ DMS 반영 3시간 지남 (마지막 ${hm}) · DMS 리포트 조회 필요` : `DMS 마지막 반영 ${hm}`;
+      el.textContent = late ? `⚠ DMS 반영 3시간 지남 (마지막 ${hm}) · DMS 화면에서 [리셉션]·[어드바이저] 버튼을 눌러 주세요` : `DMS 마지막 반영 ${hm}`;
       el.style.color = late ? "#d93025" : "";
       el.style.fontWeight = late ? "700" : "";
     }catch(e){ el.textContent = ""; }
@@ -1788,6 +1788,13 @@ async function saveOpenRoNote(roNo, patch){
   }
 }
 const OPEN_RO_DAYS = 7; // 이 일수를 넘긴 미종료 RO만 표시
+const OPEN_RO_STALE_DAYS = 8; // DMS에서 이 일수 넘게 다시 확인되지 않은 RO는 '상태 확인 필요' 표시 ([미종료 RO]는 최근 30일만 조회)
+function staleTag(r){
+  if(!r.seen_at) return "";
+  const d = Math.floor((Date.now() - new Date(r.seen_at).getTime())/86400000);
+  if(d <= OPEN_RO_STALE_DAYS) return "";
+  return ` <span class="hint" style="color:var(--warning);font-weight:700;" title="RO 발행 30일이 지나 [미종료 RO] 조회 범위를 벗어났습니다. DMS에서 직접 확인하거나 Shift+[미종료 RO](90일)로 다시 확인하세요.">· 상태 확인 필요 (DMS 확인 ${d}일 전)</span>`;
+}
 function renderOpenRoTable(){
   const wrap = document.getElementById("open-ro-wrap");
   if(!wrap) return;
@@ -1831,7 +1838,7 @@ function renderOpenRoTable(){
                 <td>${esc(r.sa_name||"")}</td>
                 <td>${esc(r.open_date)}</td>
                 <td class="num"${style}>${r.days}일</td>
-                <td>${esc(r.stat||"")}</td>
+                <td>${esc(r.stat||"")}${staleTag(r)}</td>
                 <td>${esc(r.car_no||"")}</td>
                 <td>
                   <div class="stay-status-group">
@@ -1859,7 +1866,7 @@ function renderReopenRoTable(){
   const tbl = document.getElementById("table-reopen-ro");
   if(!tbl) return;
   if(!dmsReopenRo || !Array.isArray(dmsReopenRo.rows)){
-    tbl.innerHTML = '<tbody><tr><td class="hint">아직 확인 자료가 없습니다 (확장팩 1.0.11 이상 + 서버 업데이트 필요 · 설치한 뒤부터 감시가 시작됩니다)</td></tr></tbody>';
+    tbl.innerHTML = '<tbody><tr><td class="hint">아직 확인 자료가 없습니다 — 미종료였던 RO가 인보이스 완료된 뒤부터 감시됩니다 (DMS [어드바이저]·[미종료 RO] 버튼으로 갱신)</td></tr></tbody>';
     return;
   }
   const bName = (id)=> (roster.branches.find(b=>b.id===id)||{}).name || id || "";
