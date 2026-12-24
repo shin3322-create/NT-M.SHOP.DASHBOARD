@@ -65,6 +65,30 @@
     const sel = ".k-window:visible .k-window-content, .k-dialog:visible .k-dialog-content, .k-notification:visible, .k-popup-edit-form:visible";
     try { return ($()(sel).map((i, e) => $()(e).text().trim()).get().filter(Boolean).join(" / ") || "").slice(0, 120); } catch(e){ return ""; }
   }
+  /* 지점 선택: 군산·목포·서산(코드 38·36·35)만 체크 — 리셉션=예약 지점, 어드바이저=AS 지점 (둘 다 sBrchCdList 칸) */
+  const MY_BRANCHES = ["38", "36", "35"];
+  function setBranches(){
+    const j = $();
+    const el = j("#sBrchCdList");
+    if (!el.length) return "칸 없음";
+    // 1) 켄도 위젯(멀티 선택/체크 드롭다운)이면 value([...])
+    const data = el.data() || {};
+    for (const k of Object.keys(data)) {
+      const w = data[k];
+      if (w && typeof w.value === "function" && /^kendo/.test(k)) {
+        try { w.value(MY_BRANCHES); w.trigger("change"); return k + ":" + JSON.stringify(w.value()); } catch(e){}
+      }
+    }
+    // 2) 체크박스 목록이면 그 3곳만 체크
+    const boxes = j("input[type=checkbox][name=sBrchCdList], #sBrchCdList input[type=checkbox]");
+    if (boxes.length) {
+      boxes.each((i, b) => { const on = MY_BRANCHES.indexOf(String(b.value)) >= 0; if (b.checked !== on) j(b).prop("checked", on).trigger("change"); });
+      return "체크박스";
+    }
+    // 3) 일반 select multiple
+    if (el.is("select")) { el.val(MY_BRANCHES).trigger("change"); return "select:" + JSON.stringify(el.val()); }
+    return "설정 방법 모름";
+  }
   let watchdog = null, diag = {};
   function runStep(){
     const j = $();
@@ -82,6 +106,7 @@
         else el.val(want).trigger("change");
         diag[id] = (dp ? "" : "(입력칸)") + el.val();
       });
+      diag.brch = setBranches();
       // RO번호 칸: [RO 조회](대시보드 🔍)일 때만 넣고, 평소 조회에서는 비움
       const roEl = j("#sRoNo");
       if (st.ro && !roEl.length) throw new Error("RO번호 입력칸(sRoNo)을 찾지 못했습니다");
@@ -96,7 +121,7 @@
     clearTimeout(watchdog);
     watchdog = setTimeout(() => {      // 20초 안에 결과가 안 오면 원인 정보를 보여 줌
       if (!auto) return;
-      const why = `기준 ${diag.basis || diag.step}(${diag.dd}) · 기간 ${diag.sSearchStartDt}~${diag.sSearchEndDt} · 조회버튼 ${diag.btn}` +
+      const why = `기준 ${diag.basis || diag.step}(${diag.dd}) · 기간 ${diag.sSearchStartDt}~${diag.sSearchEndDt} · 지점 ${diag.brch} · 조회버튼 ${diag.btn}` +
                   (diag.err ? ` · 오류 ${diag.err}` : "") + (popupText() ? ` · DMS창: ${popupText()}` : "");
       const m = "자동 조회 응답 없음 → 이 화면을 캡처해서 보내 주세요. [" + why + "]";
       auto = null; toast(m, true); report(m, false);
