@@ -65,29 +65,67 @@
     const sel = ".k-window:visible .k-window-content, .k-dialog:visible .k-dialog-content, .k-notification:visible, .k-popup-edit-form:visible";
     try { return ($()(sel).map((i, e) => $()(e).text().trim()).get().filter(Boolean).join(" / ") || "").slice(0, 120); } catch(e){ return ""; }
   }
-  /* 지점 선택: 군산·목포·서산(코드 38·36·35)만 체크 — 리셉션=예약 지점, 어드바이저=AS 지점 (둘 다 sBrchCdList 칸) */
-  const MY_BRANCHES = ["38", "36", "35"];
+  /* 지점 선택: 군산·목포·서산만 체크 — 리셉션=예약 지점, 어드바이저=AS 지점
+     화면 구조를 모르는 부분이 있어, 이름(군산/목포/서산)으로 고르고 안 되면 코드(38/36/35)로 고름 */
+  const MY_NAMES = /군산|목포|서산/;
+  const MY_CODES = ["38", "36", "35"];
+  function kendoWidgets(el){
+    const j = $(), out = [];
+    j(el).each((i, e) => { const d = j(e).data() || {}; Object.keys(d).forEach(k => { if (/^kendo/.test(k) && d[k] && typeof d[k].value === "function") out.push([k, d[k]]); }); });
+    return out;
+  }
+  function branchControls(){
+    const j = $();
+    const label = KIND === "ro" ? /AS\s*지점|정비\s*지점|^\s*지점\s*$/ : /예약\s*지점|^\s*지점\s*$/;
+    const found = [];
+    // ① id/name 에 Brch 가 들어간 칸 (판매지점 sSal… 은 제외)
+    j("[id*=Brch],[name*=Brch]").filter((i, e) => !/Sal/i.test(e.id + e.name)).each((i, e) => found.push(e));
+    // ② 화면 글자 'AS 지점' / '예약 지점' 옆 칸
+    j("th,label,span,td,div").filter((i, e) => e.children.length === 0 && label.test(e.textContent.trim())).each((i, e) => {
+      const row = j(e).closest("tr,li,.form-group,dl").length ? j(e).closest("tr,li,.form-group,dl") : j(e).parent();
+      row.find("input,select").each((k, x) => found.push(x));
+    });
+    return [...new Set(found)];
+  }
   function setBranches(){
     const j = $();
-    const el = j("#sBrchCdList");
-    if (!el.length) return "칸 없음";
-    // 1) 켄도 위젯(멀티 선택/체크 드롭다운)이면 value([...])
-    const data = el.data() || {};
-    for (const k of Object.keys(data)) {
-      const w = data[k];
-      if (w && typeof w.value === "function" && /^kendo/.test(k)) {
-        try { w.value(MY_BRANCHES); w.trigger("change"); return k + ":" + JSON.stringify(w.value()); } catch(e){}
+    const ctrls = branchControls();
+    for (const el of ctrls) {
+      for (const [k, w] of kendoWidgets(el)) {
+        try {
+          const vf = w.options.dataValueField || "value", tf = w.options.dataTextField || "text";
+          const items = (w.dataSource && w.dataSource.data && w.dataSource.data().toJSON ? w.dataSource.data().toJSON() : []);
+          let vals = items.filter(it => MY_NAMES.test(String(it[tf] || ""))).map(it => it[vf]);
+          if (!vals.length) { if (!/Brch/i.test((el.id || "") + (el.name || ""))) continue; vals = MY_CODES; }   // 지점 목록이 아닌 칸은 건드리지 않음
+          w.value(vals); w.trigger("change");
+          const now = w.value();
+          if (now && (Array.isArray(now) ? now.length : String(now))) return `${k}#${el.id || el.name}=${JSON.stringify(now)}`;
+        } catch(e){}
       }
     }
-    // 2) 체크박스 목록이면 그 3곳만 체크
-    const boxes = j("input[type=checkbox][name=sBrchCdList], #sBrchCdList input[type=checkbox]");
+    // 체크박스 목록: 글자(군산/목포/서산) 또는 값(38/36/35)로 체크
+    const boxes = j(ctrls).filter("input[type=checkbox]");
     if (boxes.length) {
-      boxes.each((i, b) => { const on = MY_BRANCHES.indexOf(String(b.value)) >= 0; if (b.checked !== on) j(b).prop("checked", on).trigger("change"); });
-      return "체크박스";
+      boxes.each((i, b) => {
+        const txt = (j(b).closest("label").text() || j(b).next().text() || "") + " " + b.value;
+        const on = MY_NAMES.test(txt) || MY_CODES.indexOf(String(b.value)) >= 0;
+        if (b.checked !== on) { b.click(); }
+      });
+      return "체크박스 " + boxes.length + "개";
     }
-    // 3) 일반 select multiple
-    if (el.is("select")) { el.val(MY_BRANCHES).trigger("change"); return "select:" + JSON.stringify(el.val()); }
-    return "설정 방법 모름";
+    return "지점 칸을 찾지 못함 (후보 " + ctrls.length + "개)";
+  }
+  /* 지점 칸 진단: [어드바이저]·[리셉션]을 Ctrl 누른 채 클릭하면 화면에 표시 (캡처해서 보내기용) */
+  function branchDiag(){
+    const j = $();
+    const lines = branchControls().slice(0, 12).map(el => {
+      const ws = kendoWidgets(el).map(([k, w]) => {
+        let items = []; try { items = w.dataSource.data().toJSON().slice(0, 8).map(it => (it[w.options.dataTextField] || "") + "=" + (it[w.options.dataValueField] || "")); } catch(e){}
+        return k + " 값:" + JSON.stringify(w.value()) + " 목록:" + items.join(",");
+      }).join(" | ");
+      return `${el.tagName}#${el.id || "-"} name=${el.name || "-"} type=${el.type || "-"} ${ws}`;
+    });
+    return lines.length ? lines.join("\n") : "후보 없음";
   }
   let watchdog = null, diag = {};
   function runStep(){
@@ -139,13 +177,14 @@
     const d = ev.data;
     if (!d || d.source !== "nt-dms-cmd" || d.kind !== KIND) return;
     if (d.cmd === "ping") { try { ev.source.postMessage({ source: "nt-dms-ui", type: "ready", kind: KIND, ready: !!grid() }, location.origin); } catch(e){} }
+    if (d.cmd === "diag") { const t = branchDiag(); try { ev.source.postMessage({ source: "nt-dms-ui", type: "diag", kind: KIND, text: t }, location.origin); } catch(e){} return; }
     if (d.cmd === "query") {
       if (KIND === "ro" && d.mode === "lookup" && d.ro) {       // 대시보드 🔍: 그 RO만 조회 (RO발행일 ~ 오늘)
         let from = -90;
         if (/^\d{4}-\d{2}-\d{2}$/.test(d.from || "")) from = -Math.max(1, Math.ceil((Date.now() - new Date(d.from + "T00:00:00+09:00").getTime()) / 86400e3) + 1);
         start([{ basis: "csltEndDt", from, ro: String(d.ro) }], "lookup");
       } else if (KIND === "ro" && d.mode === "open") { auto0days = d.days === 90 ? 90 : OPEN_DAYS; start([{ basis: "csltEndDt", from: -auto0days }], "open"); }   // RO발행일 최근 30일 → 인보이스 미종료 확인
-      else start(KIND === "ro" ? [{ basis: "csltEndDt" }, { basis: "calcDt" }] : [{ basis: "resvDt" }], "today");   // RO: RO발행일 → 정산완료일 / 예약: 예약일
+      else start(KIND === "ro" ? [{ basis: "calcDt" }, { basis: "csltEndDt" }] : [{ basis: "resvDt" }], "today");   // RO: 정산완료일 → RO발행일(마지막 화면 = 오늘 발행 RO) / 예약: 예약일
     }
   });
   // 표가 만들어지면 '내용이 바뀔 때' 이벤트에 연결 (화면 확인용 타이머, DMS 요청 없음)

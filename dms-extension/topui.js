@@ -56,6 +56,25 @@
     } catch(e){ flash(btn, "확인 필요", true, e.message); }
     finally { setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 2500); }
   }
+  // Ctrl+클릭: 리포트 화면의 지점 칸 구조를 보여 줌 (지점 선택이 안 될 때 캡처용)
+  async function diag(kind){
+    const r = REPORTS[kind];
+    clickByText(r.menu);
+    let f = null; for (let i = 0; i < 40 && !f; i++){ await sleep(500); f = frameFor(kind); }
+    if (!f) { alertBox(`'${r.menu}' 화면을 먼저 열어 주세요.`); return; }
+    await sleep(1500);
+    const text = await new Promise((resolve) => {
+      const h = (ev) => { const d = ev.data; if (d && d.source === "nt-dms-ui" && d.type === "diag" && d.kind === kind){ window.removeEventListener("message", h); resolve(d.text); } };
+      window.addEventListener("message", h);
+      f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "diag", kind }, location.origin);
+      setTimeout(() => { window.removeEventListener("message", h); resolve("응답 없음"); }, 5000);
+    });
+    const box = document.createElement("pre");
+    box.textContent = `[${r.menu}] 지점 칸 진단 — 이 창을 캡처해서 보내 주세요 (클릭하면 닫힘)\n\n` + text;
+    box.style.cssText = "position:fixed;left:20px;top:60px;right:20px;max-height:70vh;overflow:auto;z-index:100001;background:#fff;color:#111;border:2px solid #1c3c6e;padding:12px;font:12px/1.5 Consolas,'Malgun Gothic',monospace;white-space:pre-wrap;box-shadow:0 4px 16px rgba(0,0,0,.3)";
+    box.addEventListener("click", () => box.remove());
+    document.body.appendChild(box);
+  }
   function flash(btn, text, warn, title){ btn.textContent = text; btn.title = title || ""; if (warn) alertBox(title); }
   function alertBox(msg){
     const el = document.createElement("div");
@@ -80,7 +99,7 @@
     for (const d of BTNS){
       const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
       b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : "#fff") + ";color:#1c3c6e";
-      b.addEventListener("click", (e) => go(d.kind, b, d.mode, d.mode === "open" && e.shiftKey ? 90 : 0));
+      b.addEventListener("click", (e) => (e.ctrlKey ? diag(d.kind) : go(d.kind, b, d.mode, d.mode === "open" && e.shiftKey ? 90 : 0)));
       dock.appendChild(b);
     }
     document.body.appendChild(dock);
