@@ -231,7 +231,7 @@
     if (auto) return;
     if (!grid()) { report("화면이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.", false); return; }
     auto = { steps, idx: 0, total: 0, mode };
-    toast(mode === "pending" ? "미정산 금액: 정비완료·엔드컨트롤·가정산 RO 조회 중…" : mode === "lookup" ? `RO ${steps[0].ro} 조회 중…` : mode === "open" ? `미종료 RO: 최근 ${auto0days}일 RO 확인 중… (${auto0days > 30 ? "2~3분" : "1분 정도"} 걸립니다)` : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
+    toast(mode === "pending" ? "미정산 금액: End Control 요청·공정마감·가정산 완료 RO 조회 중…" : mode === "lookup" ? `RO ${steps[0].ro} 조회 중…` : mode === "open" ? `미종료 RO: 최근 ${auto0days}일 RO 확인 중… (${auto0days > 30 ? "2~3분" : "1분 정도"} 걸립니다)` : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
     runStep();
   }
   // 상단 버튼(topui.js)에서 오는 명령
@@ -242,7 +242,7 @@
     if (d.cmd === "diag") { const t = branchDiag(); try { ev.source.postMessage({ source: "nt-dms-ui", type: "diag", kind: KIND, text: t }, location.origin); } catch(e){} return; }
     if (d.cmd === "query") {
       if (KIND === "ro" && d.mode === "pending") {            // [미정산 금액]: 정비완료·엔드컨트롤·가정산 상태만 최근 40일
-        start([{ basis: "csltEndDt", from: -40, stat: /정비\s*완료/, label: "정비완료" },
+        start([{ basis: "csltEndDt", from: -40, stat: /공정\s*마감|정비\s*완료/, label: "공정마감(정비완료)" },
                { basis: "csltEndDt", from: -40, stat: /엔드\s*컨트롤|End\s*Control/i, label: "엔드컨트롤" },
                { basis: "csltEndDt", from: -40, stat: /가정산/, label: "가정산" }], "pending");
       } else if (KIND === "ro" && d.mode === "lookup" && d.ro) {       // 대시보드 🔍: 그 RO만 조회 (RO발행일 ~ 오늘)

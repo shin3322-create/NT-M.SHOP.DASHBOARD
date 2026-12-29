@@ -2861,9 +2861,9 @@ function exportWeekCompareExcel(thisWeek, weekNo, metricsByBranch){
 /* 정비 완료 후 인보이스 전 금액 (현재 기준, DMS에서 마지막으로 확인한 RO 상태)
    금액 = (부품판매단가합계 − 부품 할인) + (공임판매단가합계 − 공임 할인) — DMS 확장팩 2.4 + 서버 23번 설정 이후 */
 const PENDING_INV_GROUPS = [
-  { key:"done",  label:"정비완료",       re:/정비\s*완료/ },
-  { key:"end",   label:"엔드컨트롤",     re:/엔드\s*컨트롤|End\s*Control/i },
-  { key:"pre",   label:"가정산",         re:/가정산/ } ];
+  { key:"end",   label:"End Control 요청", re:/엔드\s*컨트롤|End\s*Control/i },
+  { key:"done",  label:"공정마감(정비완료)", re:/공정\s*마감|정비\s*완료/ },
+  { key:"pre",   label:"가정산 완료",     re:/가정산/ } ];
 function computePendingInvoice(){
   const out = {}; roster.branches.forEach(b=> out[b.id] = { done:{n:0,a:0,miss:0}, end:{n:0,a:0,miss:0}, pre:{n:0,a:0,miss:0} });
   const rows = (dmsOpenRo && Array.isArray(dmsOpenRo.rows)) ? dmsOpenRo.rows : [];
