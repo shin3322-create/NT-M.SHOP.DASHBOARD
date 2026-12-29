@@ -29,28 +29,30 @@
   function val(id){ try { const e = document.getElementById(id); return e ? String(e.value || "") : ""; } catch(e){ return ""; } }
   function grid(){ const j = $(); return j && (j("#grid").data("kendoExtGrid") || j("#grid").data("kendoGrid")); }
 
-  /* RO 리포트: 인보이스 전 금액 = (부품판매단가합계 − 부품 할인) + (공임판매단가합계 − 공임 할인)
-     표의 칸 제목으로 실제 필드 이름을 찾음 */
-  let amtFields = null;
-  function findAmtFields(g){
-    if (amtFields) return amtFields;
+  /* RO 리포트: 인보이스 안 된 금액(대략) = 미완료 부품 판매가 + 미완료 공임 판매가
+     내부처리만 있는 RO는 따로 표시, 상태 기준일시 = 공정마감일시(없으면 RO갱신일시) — 표의 칸 제목으로 필드를 찾음 */
+  let roFields = null;
+  function findRoFields(g){
+    if (roFields) return roFields;
     const map = {};
     const walk = (cols) => (cols || []).forEach(c => { if (c.columns) walk(c.columns); if (c.field) map[String(c.title || "").replace(/<[^>]*>|\s/g, "")] = c.field; });
     try { walk(g.columns); } catch(e){}
-    const f = (t) => map[t] || null;
-    amtFields = { ps: f("부품판매단가합계"), pd: f("부품할인금액합계"), ls: f("공임판매단가합계"), ld: f("공임할인금액합계") };
-    return amtFields;
+    roFields = { up: map["미완료부품판매가"] || null, ul: map["미완료공임판매가"] || null,
+                 close: map["공정마감일시"] || null, upd: map["RO갱신일시"] || null };
+    return roFields;
   }
-  function pendingAmt(o, F){
-    if (!F.ps && !F.ls) return null;
+  function roExtra(o, F){
     const n = (k) => (k && o[k] != null && o[k] !== "") ? (Number(String(o[k]).replace(/,/g, "")) || 0) : 0;
-    return Math.round(n(F.ps) - n(F.pd) + n(F.ls) - n(F.ld));
+    const codes = String(o.calcTpCds || "").split(/[,\s]+/).filter(Boolean);
+    return { _amt: (F.up || F.ul) ? Math.round(n(F.up) + n(F.ul)) : null,
+             _int: codes.length > 0 && codes.every(c => c === "I") ? 1 : 0,
+             _at: String((F.close && o[F.close]) || (F.upd && o[F.upd]) || "") };
   }
   function capture(g){
     try {
       const ds = g.dataSource;
-      const F = KIND === "ro" ? findAmtFields(g) : null;
-      const rows = ds.view().map(r => { const o = r.toJSON ? r.toJSON() : Object.assign({}, r); if (F) o._amt = pendingAmt(o, F); DROP.forEach(k => delete o[k]); return o; });
+      const F = KIND === "ro" ? findRoFields(g) : null;
+      const rows = ds.view().map(r => { const o = r.toJSON ? r.toJSON() : Object.assign({}, r); if (F) Object.assign(o, roExtra(o, F)); DROP.forEach(k => delete o[k]); return o; });
       const page = ds.page() || 1, pages = ds.totalPages() || 1;
       if (rows.length){
         window.postMessage({ source: "nt-dms", type: "capture", kind: KIND, mode: auto ? auto.mode : "", rows, page, pages, total: ds.total(),
