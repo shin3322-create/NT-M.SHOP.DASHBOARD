@@ -25,6 +25,16 @@
     });
     return out.length > 1 ? out.join("\n") : "이 화면에서 표를 찾지 못함 (" + location.pathname + ")";
   }
+  // 상단 [진단] 아이콘에서 오는 요청: 지금 보이는 탭의 표만 답함
+  window.addEventListener("message", (ev) => {
+    const d = ev.data;
+    if (!d || d.source !== "nt-dms-cmd" || d.cmd !== "diagAll" || window.top === window) return;
+    let visible = true; try { visible = !!(window.frameElement && window.frameElement.offsetParent); } catch(e){}
+    if (!visible) return;
+    const text = dump();
+    if (text.indexOf("표를 찾지 못함") >= 0) return;
+    try { ev.source.postMessage({ source: "nt-dms-ui", type: "diagAll", text }, location.origin); } catch(e){}
+  });
   window.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d"))) return;
     const text = dump();

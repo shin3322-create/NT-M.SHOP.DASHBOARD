@@ -941,6 +941,11 @@ function applyIdentityRestrictions(){
   const settingsNav = document.getElementById("nav-settings");
   if(settingsNav) settingsNav.hidden = !isAdmin;
   if(!isAdmin && currentView === "settings") switchView("dashboard");
+  // 주마감: 팀장 이상(팀장·관리자)만
+  const weekOk = isAdmin || myIdentity?.role === "team_lead";
+  const weekNav = document.getElementById("nav-week");
+  if(weekNav) weekNav.hidden = !weekOk;
+  if(!weekOk && currentView === "week") switchView("dashboard");
   const saSel = document.getElementById("sa-person");
   if(saSel){
     if(isSA && myIdentity.personId){ saSel.value = myIdentity.personId; saSel.disabled = true; }
@@ -1408,6 +1413,7 @@ function bindDashboardDatePicker(){
   });
 }
 function switchView(view){
+  if(view === "week" && !(myIdentity && (myIdentity.role === "admin" || myIdentity.role === "team_lead"))) view = "dashboard";   // 주마감: 팀장 이상만
   currentView = view;
   ["dashboard","week","month","sa","reception","loaner","settings"].forEach(v=>{
     document.getElementById("view-"+v).hidden = (v!==view);

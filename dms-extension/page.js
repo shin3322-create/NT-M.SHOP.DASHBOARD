@@ -62,7 +62,7 @@
       if (auto){
         clearTimeout(watchdog);
         auto.total += rows.length;
-        if (page < pages) { setTimeout(() => ds.page(page + 1), 800); return; }   // 버튼 조회: 마지막 쪽까지 넘김
+        if (page < pages) { setTimeout(() => ds.page(page + 1), 1500); return; }   // 버튼 조회: 마지막 쪽까지 넘김
         auto.idx++;
         if (auto.idx < auto.steps.length) { setTimeout(() => runStep(), 800); return; }
         const msg = auto.mode === "pending" ? `미정산 금액 반영 완료: ${auto.total}건 ✓ (대시보드 주간보고)` : auto.mode === "lookup" ? `RO ${auto.steps[0].ro} 조회 완료 (${auto.total}건) ✓` : auto.mode === "open" ? `미종료 RO 확인 완료: 최근 ${auto0days}일 RO ${auto.total}건 확인 ✓ (대시보드 목록 갱신)` : `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;

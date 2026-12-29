@@ -75,6 +75,19 @@
     box.addEventListener("click", () => box.remove());
     document.body.appendChild(box);
   }
+  async function diagVisible(){
+    const texts = [];
+    const h = (ev) => { const d = ev.data; if (d && d.source === "nt-dms-ui" && d.type === "diagAll") texts.push(d.text); };
+    window.addEventListener("message", h);
+    document.querySelectorAll("iframe").forEach(f => { try { f.contentWindow.postMessage({ source: "nt-dms-cmd", cmd: "diagAll" }, location.origin); } catch(e){} });
+    await sleep(1500);
+    window.removeEventListener("message", h);
+    const box = document.createElement("pre");
+    box.textContent = "NT 확장팩 화면 진단 (DMS 조회 없음, 이름·전화 가림) — 클로드에게 '진단 열었어'라고 알려 주세요 (클릭하면 닫힘)\n\n" + (texts.join("\n\n") || "지금 보이는 화면에서 표를 찾지 못했습니다. 리포트를 조회한 뒤 다시 눌러 주세요.");
+    box.style.cssText = "position:fixed;left:10px;top:60px;right:10px;max-height:80vh;overflow:auto;z-index:100002;background:#fff;color:#111;border:2px solid #1c3c6e;padding:10px;font:11px/1.45 Consolas,'Malgun Gothic',monospace;white-space:pre-wrap;word-break:break-all;box-shadow:0 4px 16px rgba(0,0,0,.3)";
+    box.addEventListener("click", () => box.remove());
+    document.body.appendChild(box);
+  }
   function flash(btn, text, warn, title){ btn.textContent = text; btn.title = title || ""; if (warn) alertBox(title); }
   function alertBox(msg){
     const el = document.createElement("div");
@@ -96,13 +109,19 @@
       { kind: "resv", mode: "today", label: "리셉션",   tip: "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" },
       { kind: "ro",   mode: "today", label: "어드바이저", tip: "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영" },
       { kind: "ro",   mode: "pending", label: "미정산 금액", tip: "RO 리포트 · RO상태 End Control 요청·공정마감·가정산 완료만 최근 40일 조회 → 대시보드 주간보고 '정비 완료 · 인보이스 전 금액' 갱신" },
-      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 40일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 주 1회(월요일 아침) · Shift+클릭 = 90일(처음 1번만)" } ];
+      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 40일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 하루 1번 또는 주 1회" },
+      { kind: "ro",   mode: "open90", label: "미종료 90일", tip: "RO 리포트 · RO발행일 최근 90일 조회 → 미종료 목록 정리 (처음 1번 또는 가끔만 · 조회 양이 많음)" } ];
     for (const d of BTNS){
       const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
-      b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : d.mode === "pending" ? "#e3f4e1" : "#fff") + ";color:#1c3c6e";
-      b.addEventListener("click", (e) => (e.ctrlKey ? diag(d.kind) : go(d.kind, b, d.mode, d.mode === "open" && e.shiftKey ? 90 : 0)));
+      b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" || d.mode === "open90" ? "#ffe9c7" : d.mode === "pending" ? "#e3f4e1" : "#fff") + ";color:#1c3c6e";
+      b.addEventListener("click", (e) => (e.ctrlKey ? diag(d.kind) :
+        d.mode === "open90" ? go(d.kind, b, "open", 90) : go(d.kind, b, d.mode, d.mode === "open" && e.shiftKey ? 90 : 0)));
       dock.appendChild(b);
     }
+    const dg = document.createElement("button"); dg.textContent = "🩺"; dg.title = "진단: 지금 보이는 리포트 화면의 표 구조 보기 (DMS 조회 없음 · 오류 날 때 클로드에게 보여 주기용)";
+    dg.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:6px 8px;font-size:14px;background:#dfe7f3";
+    dg.addEventListener("click", diagVisible);
+    dock.appendChild(dg);
     document.body.appendChild(dock);
     if (pos) place(pos.x, pos.y); else place(window.innerWidth - 450, window.innerHeight - 70);
     // 대시보드에서 요청한 RO 조회 실행
