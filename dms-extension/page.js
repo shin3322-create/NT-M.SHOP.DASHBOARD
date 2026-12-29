@@ -29,10 +29,28 @@
   function val(id){ try { const e = document.getElementById(id); return e ? String(e.value || "") : ""; } catch(e){ return ""; } }
   function grid(){ const j = $(); return j && (j("#grid").data("kendoExtGrid") || j("#grid").data("kendoGrid")); }
 
+  /* RO 리포트: 인보이스 전 금액 = (부품판매단가합계 − 부품 할인) + (공임판매단가합계 − 공임 할인)
+     표의 칸 제목으로 실제 필드 이름을 찾음 */
+  let amtFields = null;
+  function findAmtFields(g){
+    if (amtFields) return amtFields;
+    const map = {};
+    const walk = (cols) => (cols || []).forEach(c => { if (c.columns) walk(c.columns); if (c.field) map[String(c.title || "").replace(/<[^>]*>|\s/g, "")] = c.field; });
+    try { walk(g.columns); } catch(e){}
+    const f = (t) => map[t] || null;
+    amtFields = { ps: f("부품판매단가합계"), pd: f("부품할인금액합계"), ls: f("공임판매단가합계"), ld: f("공임할인금액합계") };
+    return amtFields;
+  }
+  function pendingAmt(o, F){
+    if (!F.ps && !F.ls) return null;
+    const n = (k) => (k && o[k] != null && o[k] !== "") ? (Number(String(o[k]).replace(/,/g, "")) || 0) : 0;
+    return Math.round(n(F.ps) - n(F.pd) + n(F.ls) - n(F.ld));
+  }
   function capture(g){
     try {
       const ds = g.dataSource;
-      const rows = ds.view().map(r => { const o = r.toJSON ? r.toJSON() : Object.assign({}, r); DROP.forEach(k => delete o[k]); return o; });
+      const F = KIND === "ro" ? findAmtFields(g) : null;
+      const rows = ds.view().map(r => { const o = r.toJSON ? r.toJSON() : Object.assign({}, r); if (F) o._amt = pendingAmt(o, F); DROP.forEach(k => delete o[k]); return o; });
       const page = ds.page() || 1, pages = ds.totalPages() || 1;
       if (rows.length){
         window.postMessage({ source: "nt-dms", type: "capture", kind: KIND, mode: auto ? auto.mode : "", rows, page, pages, total: ds.total(),

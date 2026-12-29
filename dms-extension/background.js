@@ -286,7 +286,8 @@ async function setStatus(st){
 async function mergeRo(rows){
   const c = await cfg();
   const list = rows.map(r => ({ r: s(r.roNm), c: s(r.carNo).replace(/\s/g, ""), b: BRANCH_BY_NAME[s(r.asBrch)] || "",
-                                s: s(r.chrgSaNm), d: datePart(r.publishDt) || datePart(r.carAcptDtime), t: s(r.roStat) }))
+                                s: s(r.chrgSaNm), d: datePart(r.publishDt) || datePart(r.carAcptDtime), t: s(r.roStat),
+                                a: (r._amt == null ? null : Number(r._amt)) }))
                    .filter(x => x.r && x.b && x.d);
   if (!list.length) return 0;
   return rpc(c, "dms_merge_ro", { p_token: c.token, p_rows: list });
