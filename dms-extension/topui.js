@@ -95,8 +95,8 @@
     const BTNS = [
       { kind: "resv", mode: "today", label: "리셉션",   tip: "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" },
       { kind: "ro",   mode: "today", label: "어드바이저", tip: "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영" },
-      { kind: "ro",   mode: "pending", label: "미정산 금액", tip: "RO 리포트 · RO상태 정비완료·엔드컨트롤·가정산만 최근 120일 조회 → 대시보드 주간보고 '정비 완료 · 인보이스 전 금액' 갱신" },
-      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 30일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 주 1회(월요일 아침) · Shift+클릭 = 90일(처음 1번만)" } ];
+      { kind: "ro",   mode: "pending", label: "미정산 금액", tip: "RO 리포트 · RO상태 정비완료·엔드컨트롤·가정산만 최근 40일 조회 → 대시보드 주간보고 '정비 완료 · 인보이스 전 금액' 갱신" },
+      { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 40일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 주 1회(월요일 아침) · Shift+클릭 = 90일(처음 1번만)" } ];
     for (const d of BTNS){
       const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
       b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : d.mode === "pending" ? "#e3f4e1" : "#fff") + ";color:#1c3c6e";

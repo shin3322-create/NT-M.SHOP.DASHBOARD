@@ -11,8 +11,8 @@
   const DROP = ["custPhone","resvPhone","resvNm","custOpi","roNote","ordDlrOpinionMtr","inDlrOpinionMtr","dlrOpi","regUsrIp","custNo"];
   const $ = () => window.jQuery;
   let auto = null;
-  let auto0days = 30;
-  const OPEN_DAYS = 30;   // [미종료 RO] 버튼: RO발행일 기준 최근 30일   // 버튼으로 시작한 조회: { steps:[basis…], idx, total }
+  let auto0days = 40;
+  const OPEN_DAYS = 40;   // [미종료 RO] 버튼: RO발행일 기준 최근 40일   // 버튼으로 시작한 조회: { steps:[basis…], idx, total }
 
   function toast(msg, warn){
     let el = document.getElementById("nt-dms-toast");
@@ -229,15 +229,15 @@
     if (d.cmd === "ping") { try { ev.source.postMessage({ source: "nt-dms-ui", type: "ready", kind: KIND, ready: !!grid() }, location.origin); } catch(e){} }
     if (d.cmd === "diag") { const t = branchDiag(); try { ev.source.postMessage({ source: "nt-dms-ui", type: "diag", kind: KIND, text: t }, location.origin); } catch(e){} return; }
     if (d.cmd === "query") {
-      if (KIND === "ro" && d.mode === "pending") {            // [미정산 금액]: 정비완료·엔드컨트롤·가정산 상태만 최근 120일
-        start([{ basis: "csltEndDt", from: -120, stat: /정비\s*완료/, label: "정비완료" },
-               { basis: "csltEndDt", from: -120, stat: /엔드\s*컨트롤|End\s*Control/i, label: "엔드컨트롤" },
-               { basis: "csltEndDt", from: -120, stat: /가정산/, label: "가정산" }], "pending");
+      if (KIND === "ro" && d.mode === "pending") {            // [미정산 금액]: 정비완료·엔드컨트롤·가정산 상태만 최근 40일
+        start([{ basis: "csltEndDt", from: -40, stat: /정비\s*완료/, label: "정비완료" },
+               { basis: "csltEndDt", from: -40, stat: /엔드\s*컨트롤|End\s*Control/i, label: "엔드컨트롤" },
+               { basis: "csltEndDt", from: -40, stat: /가정산/, label: "가정산" }], "pending");
       } else if (KIND === "ro" && d.mode === "lookup" && d.ro) {       // 대시보드 🔍: 그 RO만 조회 (RO발행일 ~ 오늘)
         let from = -90;
         if (/^\d{4}-\d{2}-\d{2}$/.test(d.from || "")) from = -Math.max(1, Math.ceil((Date.now() - new Date(d.from + "T00:00:00+09:00").getTime()) / 86400e3) + 1);
         start([{ basis: "csltEndDt", from, ro: String(d.ro) }], "lookup");
-      } else if (KIND === "ro" && d.mode === "open") { auto0days = d.days === 90 ? 90 : OPEN_DAYS; start([{ basis: "csltEndDt", from: -auto0days }], "open"); }   // RO발행일 최근 30일 → 인보이스 미종료 확인
+      } else if (KIND === "ro" && d.mode === "open") { auto0days = d.days === 90 ? 90 : OPEN_DAYS; start([{ basis: "csltEndDt", from: -auto0days }], "open"); }   // RO발행일 최근 40일(Shift 90일) → 인보이스 미종료 확인
       else start(KIND === "ro" ? [{ basis: "calcDt" }, { basis: "csltEndDt" }] : [{ basis: "resvDt" }], "today");   // RO: 정산완료일 → RO발행일(마지막 화면 = 오늘 발행 RO) / 예약: 예약일
     }
   });
