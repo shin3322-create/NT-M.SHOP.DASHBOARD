@@ -23,7 +23,7 @@
     }
     el.style.background = warn ? "#c0392b" : "#1c3c6e";
     el.textContent = msg; el.style.display = "block";
-    clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = "none"; }, warn ? 9000 : 6000);
+    clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = "none"; }, /캡처/.test(msg) ? 60000 : warn ? 9000 : 6000);
   }
   const report = (msg, ok) => { try { window.top.postMessage({ source: "nt-dms-ui", type: "done", kind: KIND, msg, ok }, location.origin); } catch(e){} };
   function val(id){ try { const e = document.getElementById(id); return e ? String(e.value || "") : ""; } catch(e){ return ""; } }
@@ -160,6 +160,18 @@
     }
     return re ? null : "칸 없음";
   }
+  function statusDiag(){
+    const out = [];
+    for (const el of statusControls().slice(0, 6)) {
+      const ws = kendoWidgets(el);
+      if (!ws.length) { out.push(`${el.tagName}#${el.id || "-"}(${el.type || ""}) 위젯 없음`); continue; }
+      for (const [k, w] of ws) {
+        let items = []; try { items = w.dataSource.data().toJSON().map(it => (it[w.options.dataTextField || "text"] || "") + "=" + (it[w.options.dataValueField || "value"] || "")); } catch(e){}
+        out.push(`${el.id || el.name || el.tagName} ${k} 목록:[${items.join(", ")}]`);
+      }
+    }
+    return out.length ? out.join(" / ") : "RO상태 칸 후보 없음";
+  }
   /* 지점 칸 진단: [어드바이저]·[리셉션]을 Ctrl 누른 채 클릭하면 화면에 표시 (캡처해서 보내기용) */
   function branchDiag(){
     const j = $();
@@ -170,7 +182,7 @@
       }).join(" | ");
       return `${el.tagName}#${el.id || "-"} name=${el.name || "-"} type=${el.type || "-"} ${ws}`;
     });
-    return lines.length ? lines.join("\n") : "후보 없음";
+    return "■ 지점 칸\n" + (lines.length ? lines.join("\n") : "후보 없음") + (KIND === "ro" ? "\n\n■ RO상태 칸\n" + statusDiag().split(" / ").join("\n") : "");
   }
   let watchdog = null, diag = {};
   function runStep(){
@@ -193,7 +205,7 @@
       if (KIND === "ro") {
         const r = setRoStatus(st.stat || null);
         diag.stat = r;
-        if (st.stat && !r) throw new Error("RO상태 칸에서 '" + st.label + "' 항목을 찾지 못했습니다");
+        if (st.stat && !r) throw new Error("RO상태 칸에서 '" + st.label + "' 항목을 찾지 못했습니다 → 이 화면을 캡처해서 보내 주세요. [" + statusDiag() + "]");
       }
       // RO번호 칸: [RO 조회](대시보드 🔍)일 때만 넣고, 평소 조회에서는 비움
       const roEl = j("#sRoNo");
