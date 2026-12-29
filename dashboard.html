@@ -2893,7 +2893,7 @@ function renderPendingInvoiceCard(){
   const tA = PENDING_INV_GROUPS.reduce((s,g)=>s+tot[g.key].a,0), tN = PENDING_INV_GROUPS.reduce((s,g)=>s+tot[g.key].n,0);
   el.innerHTML = `
     <div class="section-head"><h2>정비 완료 · 인보이스 전 금액</h2>
-      <span class="hint">단위: 만원 · 현재 기준(DMS 마지막 확인 ${esc(at)}) · 금액 = 부품·공임 판매가 합계 − 할인${anyMiss?` · 금액 미확인 ${anyMiss}건(제외) — DMS [미종료 RO] 한 번 누르면 채워짐`:""}</span></div>
+      <span class="hint">단위: 만원 · 현재 기준(DMS 마지막 확인 ${esc(at)}) · 금액 = 부품·공임 판매가 합계 − 할인 · DMS [미정산 금액] 버튼으로 갱신${anyMiss?` · 금액 미확인 ${anyMiss}건(제외)`:""}</span></div>
     <div class="table-wrap" style="margin-top:10px;"><table class="data">
       <thead><tr><th>지점</th>${PENDING_INV_GROUPS.map(g=>`<th class="right">${g.label}</th>`).join("")}<th class="right">총액</th></tr></thead>
       <tbody>${body}

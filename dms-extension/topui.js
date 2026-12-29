@@ -50,7 +50,7 @@
       const done = await new Promise((resolve) => {
         const h = (ev) => { const d = ev.data; if (d && d.source === "nt-dms-ui" && d.type === "done" && d.kind === kind){ window.removeEventListener("message", h); resolve(d); } };
         window.addEventListener("message", h);
-        setTimeout(() => { window.removeEventListener("message", h); resolve({ ok: false, msg: "시간 초과 — 화면에서 결과를 확인해 주세요." }); }, mode === "open" ? 600000 : 120000);
+        setTimeout(() => { window.removeEventListener("message", h); resolve({ ok: false, msg: "시간 초과 — 화면에서 결과를 확인해 주세요." }); }, (mode === "open" || mode === "pending") ? 600000 : 120000);
       });
       flash(btn, done.ok ? "✓ 완료" : "확인 필요", !done.ok, done.msg);
     } catch(e){ flash(btn, "확인 필요", true, e.message); }
@@ -95,15 +95,16 @@
     const BTNS = [
       { kind: "resv", mode: "today", label: "리셉션",   tip: "예약 현황 리포트 · 오늘 예약 조회 → 대시보드 반영" },
       { kind: "ro",   mode: "today", label: "어드바이저", tip: "RO 리포트 · 오늘 RO발행 + 오늘 정산완료 조회 → 대시보드 반영" },
+      { kind: "ro",   mode: "pending", label: "미정산 금액", tip: "RO 리포트 · RO상태 정비완료·엔드컨트롤·가정산만 최근 120일 조회 → 대시보드 주간보고 '정비 완료 · 인보이스 전 금액' 갱신" },
       { kind: "ro",   mode: "open",  label: "미종료 RO", tip: "RO 리포트 · RO발행일 최근 30일 조회 → 대시보드 '인보이스 미종료 RO(7일 초과)' 갱신 · 주 1회(월요일 아침) · Shift+클릭 = 90일(처음 1번만)" } ];
     for (const d of BTNS){
       const b = document.createElement("button"); b.textContent = d.label; b.title = d.tip;
-      b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : "#fff") + ";color:#1c3c6e";
+      b.style.cssText = "cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font:600 13px 'Malgun Gothic',sans-serif;background:" + (d.mode === "open" ? "#ffe9c7" : d.mode === "pending" ? "#e3f4e1" : "#fff") + ";color:#1c3c6e";
       b.addEventListener("click", (e) => (e.ctrlKey ? diag(d.kind) : go(d.kind, b, d.mode, d.mode === "open" && e.shiftKey ? 90 : 0)));
       dock.appendChild(b);
     }
     document.body.appendChild(dock);
-    if (pos) place(pos.x, pos.y); else place(window.innerWidth - 350, window.innerHeight - 70);
+    if (pos) place(pos.x, pos.y); else place(window.innerWidth - 450, window.innerHeight - 70);
     // 대시보드에서 요청한 RO 조회 실행
     let pend = null; try { pend = sessionStorage.getItem("nt-ro-pending"); sessionStorage.removeItem("nt-ro-pending"); } catch(e){}
     if (pend) {

@@ -63,7 +63,7 @@
         if (page < pages) { setTimeout(() => ds.page(page + 1), 800); return; }   // 버튼 조회: 마지막 쪽까지 넘김
         auto.idx++;
         if (auto.idx < auto.steps.length) { setTimeout(() => runStep(), 800); return; }
-        const msg = auto.mode === "lookup" ? `RO ${auto.steps[0].ro} 조회 완료 (${auto.total}건) ✓` : auto.mode === "open" ? `미종료 RO 확인 완료: 최근 ${auto0days}일 RO ${auto.total}건 확인 ✓ (대시보드 목록 갱신)` : `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
+        const msg = auto.mode === "pending" ? `미정산 금액 반영 완료: ${auto.total}건 ✓ (대시보드 주간보고)` : auto.mode === "lookup" ? `RO ${auto.steps[0].ro} 조회 완료 (${auto.total}건) ✓` : auto.mode === "open" ? `미종료 RO 확인 완료: 최근 ${auto0days}일 RO ${auto.total}건 확인 ✓ (대시보드 목록 갱신)` : `대시보드 반영 완료: ${name} ${auto.total}건 ✓`;
         auto = null; toast(msg); report(msg, true); return;
       }
       if (!rows.length) return;
@@ -133,6 +133,33 @@
     }
     return "지점 칸을 찾지 못함 (후보 " + ctrls.length + "개)";
   }
+  /* RO상태 칸: [미정산 금액] 버튼일 때만 상태 하나씩 골라 조회, 평소 조회에서는 비움(전체) */
+  function statusControls(){
+    const j = $(), found = [];
+    j("[id*=RoStat],[name*=RoStat]").each((i, e) => found.push(e));
+    j("th,label,span,td").filter((i, e) => e.children.length === 0 && /^\s*RO\s*상태\s*$/.test(e.textContent)).each((i, e) => {
+      const row = j(e).closest("tr,li,.form-group,dl").length ? j(e).closest("tr,li,.form-group,dl") : j(e).parent();
+      row.find("input,select").each((k, x) => found.push(x));
+    });
+    return [...new Set(found)];
+  }
+  function setRoStatus(re){        // re = 정규식(그 상태만) 또는 null(전체)
+    for (const el of statusControls()) {
+      for (const [k, w] of kendoWidgets(el)) {
+        try {
+          const vf = w.options.dataValueField || "value", tf = w.options.dataTextField || "text";
+          const items = (w.dataSource && w.dataSource.data ? w.dataSource.data().toJSON() : []);
+          const multi = Array.isArray(w.value());
+          if (!re) { w.value(multi ? [] : ""); w.trigger("change"); return "전체"; }
+          const hit = items.filter(it => re.test(String(it[tf] || "")));
+          if (!hit.length) continue;
+          w.value(multi ? hit.map(it => it[vf]) : hit[0][vf]); w.trigger("change");
+          return hit.map(it => it[tf]).join(",");
+        } catch(e){}
+      }
+    }
+    return re ? null : "칸 없음";
+  }
   /* 지점 칸 진단: [어드바이저]·[리셉션]을 Ctrl 누른 채 클릭하면 화면에 표시 (캡처해서 보내기용) */
   function branchDiag(){
     const j = $();
@@ -163,6 +190,11 @@
         diag[id] = (dp ? "" : "(입력칸)") + el.val();
       });
       diag.brch = setBranches();
+      if (KIND === "ro") {
+        const r = setRoStatus(st.stat || null);
+        diag.stat = r;
+        if (st.stat && !r) throw new Error("RO상태 칸에서 '" + st.label + "' 항목을 찾지 못했습니다");
+      }
       // RO번호 칸: [RO 조회](대시보드 🔍)일 때만 넣고, 평소 조회에서는 비움
       const roEl = j("#sRoNo");
       if (st.ro && !roEl.length) throw new Error("RO번호 입력칸(sRoNo)을 찾지 못했습니다");
@@ -172,7 +204,7 @@
       btn.trigger("click");
     } catch(e){
       diag.err = e.message || String(e);
-      if (auto && auto.mode === "lookup") { const m = "RO 조회 실패: " + diag.err; auto = null; toast(m, true); report(m, false); return; }
+      if (auto && (auto.mode === "lookup" || auto.mode === "pending")) { const m = "RO 조회 실패: " + diag.err; auto = null; toast(m, true); report(m, false); return; }
     }
     clearTimeout(watchdog);
     watchdog = setTimeout(() => {      // 20초 안에 결과가 안 오면 원인 정보를 보여 줌
@@ -187,7 +219,7 @@
     if (auto) return;
     if (!grid()) { report("화면이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.", false); return; }
     auto = { steps, idx: 0, total: 0, mode };
-    toast(mode === "lookup" ? `RO ${steps[0].ro} 조회 중…` : mode === "open" ? `미종료 RO: 최근 ${auto0days}일 RO 확인 중… (${auto0days > 30 ? "2~3분" : "1분 정도"} 걸립니다)` : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
+    toast(mode === "pending" ? "미정산 금액: 정비완료·엔드컨트롤·가정산 RO 조회 중…" : mode === "lookup" ? `RO ${steps[0].ro} 조회 중…` : mode === "open" ? `미종료 RO: 최근 ${auto0days}일 RO 확인 중… (${auto0days > 30 ? "2~3분" : "1분 정도"} 걸립니다)` : KIND === "ro" ? "어드바이저: 오늘 RO 조회 중…" : "리셉션: 오늘 예약 조회 중…");
     runStep();
   }
   // 상단 버튼(topui.js)에서 오는 명령
@@ -197,7 +229,11 @@
     if (d.cmd === "ping") { try { ev.source.postMessage({ source: "nt-dms-ui", type: "ready", kind: KIND, ready: !!grid() }, location.origin); } catch(e){} }
     if (d.cmd === "diag") { const t = branchDiag(); try { ev.source.postMessage({ source: "nt-dms-ui", type: "diag", kind: KIND, text: t }, location.origin); } catch(e){} return; }
     if (d.cmd === "query") {
-      if (KIND === "ro" && d.mode === "lookup" && d.ro) {       // 대시보드 🔍: 그 RO만 조회 (RO발행일 ~ 오늘)
+      if (KIND === "ro" && d.mode === "pending") {            // [미정산 금액]: 정비완료·엔드컨트롤·가정산 상태만 최근 120일
+        start([{ basis: "csltEndDt", from: -120, stat: /정비\s*완료/, label: "정비완료" },
+               { basis: "csltEndDt", from: -120, stat: /엔드\s*컨트롤|End\s*Control/i, label: "엔드컨트롤" },
+               { basis: "csltEndDt", from: -120, stat: /가정산/, label: "가정산" }], "pending");
+      } else if (KIND === "ro" && d.mode === "lookup" && d.ro) {       // 대시보드 🔍: 그 RO만 조회 (RO발행일 ~ 오늘)
         let from = -90;
         if (/^\d{4}-\d{2}-\d{2}$/.test(d.from || "")) from = -Math.max(1, Math.ceil((Date.now() - new Date(d.from + "T00:00:00+09:00").getTime()) / 86400e3) + 1);
         start([{ basis: "csltEndDt", from, ro: String(d.ro) }], "lookup");
