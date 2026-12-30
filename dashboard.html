@@ -327,6 +327,17 @@
 <script src="config.js"></script>
 <script src="supabase-adapter.js"></script>
 <div id="app-loading" style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:'Noto Sans KR',sans-serif;color:#898781;">확인 중…</div>
+<script>
+// '확인 중…'에서 15초 넘게 멈추면 원인 안내 (서버 연결 지연 / 오래된 화면)
+setTimeout(function(){
+  var el = document.getElementById("app-loading");
+  if(el && el.offsetParent !== null && /확인 중/.test(el.textContent)){
+    el.style.flexDirection = "column"; el.style.gap = "10px"; el.style.textAlign = "center";
+    el.innerHTML = "대시보드 서버 연결이 늦습니다.<br>1) Ctrl+F5 로 새로고침 &nbsp; 2) 그래도 안 되면 서버 PC가 켜져 있고 로그인되어 있는지 확인<br>" +
+      "<button onclick='location.reload(true)' style='margin-top:8px;padding:8px 16px;border:0;border-radius:6px;background:#1c3c6e;color:#fff;cursor:pointer'>다시 시도</button>";
+  }
+}, 15000);
+</script>
 <div id="app-pending" hidden style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:'Noto Sans KR',sans-serif;">
   <div style="max-width:360px;text-align:center;padding:24px;">
     <h2 style="margin:0 0 8px;">승인 대기 중입니다</h2>
